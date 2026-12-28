@@ -112,7 +112,7 @@ function Probe-NetworkPrinter([string]$address, [bool]$allowIpp) {
         if (Test-RawPort $address $number) { [int]$number }
     })
     $registeredReachable = @($reachable | Where-Object { $_ -in $ports })
-    $rawNumber = if ($registeredReachable.Count -eq 1) { $registeredReachable[0] } elseif (9100 -in $reachable) { 9100 }
+    $rawNumber = if ($registeredReachable.Count -eq 1) { $registeredReachable[0] } elseif (9100 -in $reachable) { 9100 } else { $null }
     $matching = @($registered | Where-Object PortNumber -eq $rawNumber)
     $driver = $null
     if ($matching.Count -gt 0 -and $allowIpp) {
