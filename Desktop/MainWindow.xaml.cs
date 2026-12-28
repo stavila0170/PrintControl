@@ -1951,12 +1951,9 @@ public partial class MainWindow : Window
                 try
                 {
                     var scope = PortalCredentialStore.Scope(device);
-                    _credentialStore.SaveUser(scope, login.User);
+                    RememberPortalLogin(scope, login, remember && string.IsNullOrWhiteSpace(otp));
                     if (remember && string.IsNullOrWhiteSpace(otp))
                     {
-                        _credentialStore.Save(scope, login);
-                        _changedCredentialScopes.Add(scope);
-                        MeshDirectoryCredentialsChanged(scope);
                         SetStatus(UiText.Get("Datele de acces sunt salvate în Windows pentru reconectarea automată la acest portal."));
                     }
                     else if (remember)

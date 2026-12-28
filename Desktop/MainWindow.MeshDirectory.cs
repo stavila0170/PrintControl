@@ -127,28 +127,25 @@ public partial class MainWindow
             _credentialStore.Delete(scope);
             _changedCredentialScopes.Add(scope);
             MeshDirectoryCredentialsChanged(scope);
-        });
+        }, RememberPortalLogin);
         var kitStates = _profiles.Where(profile => profile.Portal is not null)
             .ToDictionary(profile => profile.Portal!.Link, profile => profile.Portal!.VerifiedKit, StringComparer.Ordinal);
         setup.ConfigureDirectory(device => kitStates.GetValueOrDefault(PortalProfile.LinkFor(device)), directoryOnly);
-        setup.KitInstalled += (device, credential, remember) =>
+        setup.KitInstalled += device =>
         {
             kitStates[PortalProfile.LinkFor(device)] = true;
             SetPortalKitState(device, available: true);
-            try
-            {
-                var scope = PortalCredentialStore.Scope(device);
-                _credentialStore.SaveUser(scope, credential.User);
-                if (remember)
-                {
-                    _credentialStore.Save(scope, credential);
-                    _changedCredentialScopes.Add(scope);
-                    MeshDirectoryCredentialsChanged(scope);
-                }
-            }
-            catch (Exception ex) when (ex is Win32Exception or ArgumentException) { setup.ShowCredentialSaveError(); }
         };
         return setup;
+    }
+
+    private void RememberPortalLogin(string scope, PortalCredential credential, bool rememberPassword)
+    {
+        _credentialStore.SaveUser(scope, credential.User);
+        if (!rememberPassword) return;
+        _credentialStore.Save(scope, credential);
+        _changedCredentialScopes.Add(scope);
+        MeshDirectoryCredentialsChanged(scope);
     }
 
     private Task ApplyDirectoryResultAsync(MeshPortalDialog setup)
@@ -165,13 +162,7 @@ public partial class MainWindow
             var status = UiText.Format($"{endpoint.Host} · {stations.Count} calculatoare · {updated.Added} noi · {updated.Removed} eliminate din listă");
             try
             {
-                _credentialStore.SaveUser(scope, credential.User);
-                if (remember)
-                {
-                    _credentialStore.Save(scope, credential);
-                    _changedCredentialScopes.Add(scope);
-                    MeshDirectoryCredentialsChanged(scope);
-                }
+                RememberPortalLogin(scope, credential, remember);
                 _meshDirectoryAuthRequired.Remove(scope);
                 _meshDirectoryAttempts[scope] = DateTimeOffset.UtcNow;
                 MeshDirectoryButton.ToolTip = UiText.Format($"Lista Mesh a fost verificată la {DateTime.Now:HH:mm:ss}.");

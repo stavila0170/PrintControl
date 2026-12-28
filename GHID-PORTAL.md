@@ -7,7 +7,7 @@ Folosește un portal la care ai deja acces. Contul trebuie să poată vedea sta�
 3. Apasă **Actualizează lista Mesh** și alege calculatorul. Dacă l-ai indicat prin linkul fișei, verifică numele stației.
 4. Apasă **Citește inventarul**. Dacă kitul se află în alt folder, corectează calea din dialog.
 
-Opțiunea **Reține datele de acces pentru acest portal** folosește Windows Credential Manager pe calculatorul operatorului. Poți elimina acreditarea din același dialog. Pentru autentificările care cer un cod în doi pași, poate fi necesară reconectarea interactivă.
+Cu **Reține utilizatorul și parola pentru acest portal** bifat, o actualizare reușită a listei salvează datele în Managerul de acreditări Windows de pe calculatorul operatorului. Mesajul de sub câmp confirmă parola disponibilă. Lasă câmpul gol pentru a o folosi la reconectare. Dacă autentificarea folosește un cod în doi pași, PrintControl reține utilizatorul. Poți elimina acreditarea din același dialog.
 
 ## Instalarea kitului cu autentificare SSO
 

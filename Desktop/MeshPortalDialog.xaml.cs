@@ -14,6 +14,7 @@ public partial class MeshPortalDialog : Window
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height - 32;
         KitFolder.Text = PortalProfile.DefaultKitFolder;
+        PortalUser.TextChanged += (_, _) => UpdateSavedPasswordHint();
         ContentRendered += LoadStationsOnOpen;
         Closed += (_, _) =>
         {
@@ -45,6 +46,8 @@ public partial class MeshPortalDialog : Window
     private Func<MeshDevice, bool?>? _kitState;
     private string? _userScope;
     private string? _autofilledUser;
+    private string? _savedCredentialUser;
+    private Action<string, PortalCredential, bool>? _rememberLogin;
     private readonly CancellationTokenSource _lifetime = new();
     private Func<Uri, PortalCredential?>? _readCredential;
     private Func<Uri, string, string, string, CancellationToken, Task<MeshCentralTarget.PortalInventory>> _discover =
@@ -91,10 +94,12 @@ public partial class MeshPortalDialog : Window
         ReadStations.IsDefault = true;
     }
 
-    internal void ConfigureSavedUser(Func<string, string?> readUser, Action<string> deleteCredential)
+    internal void ConfigureSavedUser(Func<string, string?> readUser, Action<string> deleteCredential,
+        Action<string, PortalCredential, bool> rememberLogin)
     {
         _readUser = readUser;
         _deleteCredential = deleteCredential;
+        _rememberLogin = rememberLogin;
         PopulatePortalUser();
     }
 
@@ -105,6 +110,7 @@ public partial class MeshPortalDialog : Window
         _kitLink = driveLink;
         PortalHelp.Text = UiText.Get("Alege stația, apoi apasă «Instalează kitul pe stația aleasă…».");
         _requireFreshPassword = editCredentials;
+        UpdateSavedPasswordHint();
     }
 
     private void PopulatePortalUser()
@@ -125,18 +131,27 @@ public partial class MeshPortalDialog : Window
         }
         _userScope = scope;
         _autofilledUser = null;
+        _savedCredentialUser = null;
         ForgetCredential.Visibility = Visibility.Collapsed;
+        UpdateSavedPasswordHint();
         if (scope is null || endpoint is null) return;
         try
         {
             var saved = _readCredential?.Invoke(endpoint);
             var lastUser = _readUser(scope);
+            _savedCredentialUser = saved?.User;
             if (lastUser is not null || saved is not null) ForgetCredential.Visibility = Visibility.Visible;
             if (PortalUser.Text.Length == 0 && (lastUser ?? saved?.User) is { } user)
                 PortalUser.Text = _autofilledUser = user;
         }
         catch (Exception ex) when (ex is Win32Exception or JsonException) { }
+        UpdateSavedPasswordHint();
     }
+
+    private void UpdateSavedPasswordHint() => PasswordSavedHint.Visibility =
+        !_requireFreshPassword && _savedCredentialUser is not null &&
+        string.Equals(PortalUser.Text.Trim(), _savedCredentialUser, StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible : Visibility.Collapsed;
 
     public MeshDevice? Device { get; private set; }
     public string AgentFolder => KitFolder.Text.Trim();
@@ -146,8 +161,7 @@ public partial class MeshPortalDialog : Window
     internal MeshCentralTarget? PreparedTarget { get; private set; }
     internal IReadOnlyList<MeshStation>? DirectoryResult { get; private set; }
     internal Uri? AcceptedPortal => _acceptedLogin?.Endpoint;
-    internal event Action<MeshDevice, PortalCredential, bool>? KitInstalled;
-    internal void ShowCredentialSaveError() => FormError.Text = UiText.Get("Kitul este instalat. Windows nu a putut salva datele de acces.");
+    internal event Action<MeshDevice>? KitInstalled;
     internal bool RememberCredential => SaveCredential.IsChecked == true;
     internal void ClearSecrets()
     {
@@ -220,21 +234,49 @@ public partial class MeshPortalDialog : Window
             ImportDirectory.Visibility = _kitState is null ? Visibility.Collapsed : Visibility.Visible;
             ImportDirectory.IsEnabled = lookup.IsComplete;
             FilterStations();
+            if (!useSavedLogin) RememberVerifiedLogin(login);
             StationSearch.Focus();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or WebSocketException or JsonException or System.IO.IOException or Win32Exception)
         {
-            if (!_lifetime.IsCancellationRequested) FormError.Text = UiText.Get(ex.Message);
+            if (!_lifetime.IsCancellationRequested)
+            {
+                if (ex.Message.Contains("[PC-AUTH-CREDENTIALS]", StringComparison.Ordinal))
+                {
+                    _requireFreshPassword = true;
+                    UpdateSavedPasswordHint();
+                }
+                FormError.Text = UiText.Get(ex.Message);
+            }
         }
         finally { if (!_lifetime.IsCancellationRequested) SetStationLoading(false); }
+    }
+
+    private void RememberVerifiedLogin(Login login)
+    {
+        if (_rememberLogin is null) return;
+        var remember = RememberCredential && string.IsNullOrWhiteSpace(login.Otp);
+        try
+        {
+            _rememberLogin(login.Endpoint.GetLeftPart(UriPartial.Path), new(login.User, login.Password, login.Endpoint.Query), remember);
+            ForgetCredential.Visibility = Visibility.Visible;
+            if (!remember) return;
+            _savedCredentialUser = login.User;
+            _requireFreshPassword = false;
+            UpdateSavedPasswordHint();
+        }
+        catch (Exception ex) when (ex is Win32Exception or ArgumentException)
+        {
+            FormError.Text += " " + UiText.Get("Windows nu a putut salva datele de acces.");
+        }
     }
 
     private void SetStationLoading(bool loading)
     {
         _loadingStations = loading;
         foreach (var control in new Control[] { ReadStations, ReadInventory, DeviceLink, PortalUser, PortalPassword,
-                                                PortalOtp, ForgetCredential, InstallKit })
+                                                PortalOtp, SaveCredential, ForgetCredential, InstallKit })
             control.IsEnabled = !loading;
         ImportDirectory.IsEnabled = !loading && _lookup is { IsComplete: true };
     }
@@ -273,9 +315,8 @@ public partial class MeshPortalDialog : Window
             if (dialog.Installed && successfulLogin is { } accepted)
             {
                 _requireFreshPassword = false;
-                KitInstalled?.Invoke(device with { Endpoint = accepted.Endpoint },
-                    new PortalCredential(accepted.User, accepted.Password, accepted.Endpoint.Query),
-                    RememberCredential && string.IsNullOrWhiteSpace(accepted.Otp));
+                KitInstalled?.Invoke(device with { Endpoint = accepted.Endpoint });
+                RememberVerifiedLogin(accepted);
             }
             if (dialog.EditCredentialsRequested)
             {
@@ -286,6 +327,7 @@ public partial class MeshPortalDialog : Window
                     _requireFreshPassword = true;
                     PortalPassword.Clear();
                     PortalPassword.Focus();
+                    UpdateSavedPasswordHint();
                 }
                 FormError.Text = UiText.Get(dialog.SecondFactorRequired
                     ? "Introdu un cod nou în doi pași, apoi redeschide instalarea kitului."
@@ -375,6 +417,8 @@ public partial class MeshPortalDialog : Window
             _deleteCredential?.Invoke(scope);
             if (PortalUser.Text == _autofilledUser) PortalUser.Clear();
             _autofilledUser = null;
+            _savedCredentialUser = null;
+            UpdateSavedPasswordHint();
             PortalPassword.Clear();
             PortalOtp.Clear();
             _lookup?.Dispose();

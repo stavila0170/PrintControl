@@ -20,8 +20,11 @@
                 <TextBox x:Name="PortalUser" AutomationProperties.Name="{loc:UiLabel Source='Cont în portal'}"/>
                 <TextBlock Text="{loc:UiLabel Source='Parolă sau parola tokenului'}" Style="{StaticResource FieldLabel}"/>
                 <PasswordBox x:Name="PortalPassword" AutomationProperties.Name="{loc:UiLabel Source='Parolă cont portal'}"/>
+                <TextBlock x:Name="PasswordSavedHint" Text="{loc:UiLabel Source='Parola este salvată în Windows. Lasă câmpul gol pentru a o folosi.'}"
+                           Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="Collapsed"/>
                 <TextBlock Text="{loc:UiLabel Source='Cod în doi pași, dacă este necesar'}" Style="{StaticResource FieldLabel}"/>
                 <PasswordBox x:Name="PortalOtp" AutomationProperties.Name="{loc:UiLabel Source='Cod de autentificare'}"/>
+                <CheckBox x:Name="SaveCredential" Content="{loc:UiLabel Source='Reține utilizatorul și parola pentru acest portal'}" Margin="0,10,0,0" IsChecked="True"/>
                 <Button x:Name="ReadStations" Content="{loc:UiLabel Source='Actualizează lista Mesh'}" Click="ReadStationsClick"
                         HorizontalAlignment="Left" Margin="0,10,0,0"/>
                 <StackPanel x:Name="StationPicker" Visibility="Collapsed">
@@ -44,9 +47,6 @@
                     <Button x:Name="InstallKit" Content="{loc:UiLabel Source='Instalează kitul pe stația aleasă…'}" Click="InstallKitClick"
                             HorizontalAlignment="Left" Margin="0,8,0,0"/>
                 </StackPanel>
-                <CheckBox x:Name="SaveCredential" Content="{loc:UiLabel Source='Reține datele de acces pentru acest portal'}" Margin="0,12,0,0" IsChecked="True"/>
-                <TextBlock Text="{loc:UiLabel Source='Windows reține utilizatorul după conectare. Opțiunea salvează și parola pentru reconectare. Codul în doi pași se introduce la cererea portalului.'}"
-                           Style="{StaticResource Caption}" Margin="0,4,0,0"/>
                 <Button x:Name="ForgetCredential" Content="{loc:UiLabel Source='Șterge datele de acces salvate'}" Click="ForgetCredentialClick"
                         HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
             </StackPanel>

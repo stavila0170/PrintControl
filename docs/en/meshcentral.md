@@ -9,7 +9,7 @@ Use a portal you already have access to. Your account needs permission to view t
 3. Refresh the Mesh device list and choose the computer. If you entered a device URL, check the displayed name.
 4. Read the inventory. If you installed the kit in a different folder, enter that path in the connection dialog.
 
-The option to remember portal credentials uses Windows Credential Manager on the operator PC. You can remove the saved credentials from the same dialog. Two-factor authentication may require you to reconnect interactively.
+With **Remember username and password for this portal** checked, a successful device list refresh saves the credentials in Windows Credential Manager on the operator PC. The hint below the password field confirms that the saved password is available. Leave the field blank to reuse it. If sign-in uses a two-factor code, PrintControl remembers the username. You can remove the saved credentials from the same dialog.
 
 ## Install the kit with browser SSO
 
