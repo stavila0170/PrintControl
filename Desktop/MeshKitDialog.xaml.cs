@@ -22,6 +22,8 @@ public partial class MeshKitDialog : Window
     private readonly Stopwatch _installationClock = new();
     private readonly DispatcherTimer _waitingTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private TimeSpan? _replyDeadline;
+    private MeshKitDownload? _download;
+    private TimeSpan _lastDownloadAdvance;
     private Func<string, IProgress<MeshKitProgress>, CancellationToken, Task>? _remoteInstall;
     private bool _installing;
 
@@ -156,7 +158,8 @@ public partial class MeshKitDialog : Window
         var progress = new Progress<MeshKitProgress>(status =>
         {
             if (_lifetime.IsCancellationRequested || !_installing) return;
-            _replyDeadline = _installationClock.Elapsed + status.ReplyTimeout;
+            if (status.ReplyTimeout is { } timeout) _replyDeadline = _installationClock.Elapsed + timeout;
+            if (status.Download is { } download) UpdateDownload(download);
             ShowResult(UiText.Get(status.Message), "StatusProgress");
             UpdateWaitingTime();
         });
@@ -211,6 +214,10 @@ public partial class MeshKitDialog : Window
         if (installing)
         {
             _replyDeadline = null;
+            _download = null;
+            DownloadBar.Value = 0;
+            DownloadBar.IsIndeterminate = true;
+            DownloadInfo.Visibility = Visibility.Collapsed;
             _installationClock.Restart();
             UpdateWaitingTime();
             _waitingTimer.Start();
@@ -222,9 +229,38 @@ public partial class MeshKitDialog : Window
         }
     }
 
+    private void UpdateDownload(MeshKitDownload download)
+    {
+        if (_download is null || download.DownloadedBytes > _download.DownloadedBytes)
+            _lastDownloadAdvance = _installationClock.Elapsed;
+        _download = download;
+        DownloadBar.IsIndeterminate = download.TotalBytes is null;
+        if (download.TotalBytes is long total)
+        {
+            DownloadBar.Maximum = total;
+            DownloadBar.Value = download.DownloadedBytes;
+        }
+        DownloadInfo.Visibility = Visibility.Visible;
+    }
+
     private void UpdateWaitingTime()
     {
         var elapsed = _installationClock.Elapsed;
+        if (_download is { } download)
+        {
+            const double bytesPerMiB = 1024 * 1024;
+            var receivedMiB = download.DownloadedBytes / bytesPerMiB;
+            DownloadInfo.Text = download.TotalBytes is long total
+                ? UiText.Format($"Descărcat {receivedMiB:0.00} din {total / bytesPerMiB:0.00} MiB · {download.DownloadedBytes * 100 / total}%")
+                : UiText.Format($"Descărcat {receivedMiB:0.00} MiB · Total necunoscut");
+            if (!download.Complete)
+            {
+                var age = (elapsed - _lastDownloadAdvance).ToString(@"mm\:ss");
+                DownloadInfo.Text += download.DownloadedBytes == 0
+                    ? UiText.Format($" · Așteaptă primii octeți de {age}")
+                    : UiText.Format($" · Ultima creștere raportată acum {age}");
+            }
+        }
         var elapsedLabel = elapsed.ToString(@"mm\:ss");
         if (_replyDeadline is not { } deadline)
         {

@@ -17,7 +17,7 @@ If the portal uses your organization's browser sign-in, open **Install kit throu
 
 For `PC-AUTH-CREDENTIALS`, **Update Mesh sign-in details** takes you back to the connection form and keeps the archive link. For direct installation, use credentials MeshCentral accepts for apps or the username and password of a portal-issued login token when available. [MeshCentral documentation](https://docs.meshcentral.com/meshctrl/)
 
-During direct installation, the dialog shows a waiting indicator, the current stage, the elapsed time, and the time remaining before the Mesh reply deadline. If it times out, check the kit status on the selected computer before retrying.
+During direct installation, the dialog shows the current stage, the elapsed time, and the Mesh reply deadline. When the portal forwards the agent's messages, it also shows how much the destination computer downloaded and the time since the last reported increase. The percentage is available when Drive reports the archive size. If it times out, check the kit status on the selected computer before retrying.
 
 ## Connect a shared queue
 

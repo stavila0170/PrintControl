@@ -15,7 +15,7 @@ Dacă portalul folosește autentificarea organizației în browser, deschide **I
 
 La `PC-AUTH-CREDENTIALS`, opțiunea **Actualizează datele de acces Mesh** revine la formularul stației și păstrează linkul arhivei. Pentru instalare directă folosește datele pe care MeshCentral le acceptă pentru aplicații sau perechea unui token emis de portal, dacă această opțiune este disponibilă. [Documentația MeshCentral](https://docs.meshcentral.com/meshctrl/)
 
-În timpul instalării directe, dialogul afișează o bară de așteptare, etapa curentă, timpul scurs și timpul rămas până la limita de răspuns Mesh. Dacă timpul de așteptare expiră, verifică starea kitului pe stație înainte să reîncerci.
+În timpul instalării directe, dialogul afișează etapa curentă, timpul scurs și limita de răspuns Mesh. Când portalul retransmite mesajele agentului, dialogul arată cât s-a descărcat pe stație și timpul de la ultima creștere raportată. Procentul este disponibil când Drive comunică dimensiunea arhivei. Dacă timpul de așteptare expiră, verifică starea kitului pe stație înainte să reîncerci.
 
 ## Imprimantă partajată
 

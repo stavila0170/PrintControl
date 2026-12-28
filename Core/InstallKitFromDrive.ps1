@@ -1,5 +1,5 @@
 & {
-    param([uri]$Source)
+    param([uri]$Source, [string]$ProgressId)
     $ErrorActionPreference = 'Stop'
     $approvedArchives = @{
         '4931EB1647A717E88CA458A9292912726AD3C50677B364F4980EE464A64F744A' = 47051235
@@ -53,13 +53,22 @@
                     if ($null -ne $response.Content.Headers.ContentLength -and $response.Content.Headers.ContentLength -notin $approvedArchives.Values) {
                         throw 'Dimensiunea fisierului din Drive nu corespunde niciunui kit PrintControl verificat.'
                     }
+                    $expectedLength = [long]$response.Content.Headers.ContentLength
                     $downloadStream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
                     $archiveStream = [IO.File]::Open($zipPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
                     try {
+                        if ($ProgressId) {
+                            $progressClock = [Diagnostics.Stopwatch]::StartNew()
+                            Write-Output ('PRINTCONTROL-KIT-TRANSFER:{0}:D:0:{1}' -f $ProgressId, $expectedLength)
+                        }
                         $buffer = [byte[]]::new(65536)
                         while (($read = $downloadStream.ReadAsync($buffer, 0, $buffer.Length, $deadline.Token).GetAwaiter().GetResult()) -gt 0) {
                             if ($archiveStream.Length + $read -gt $downloadLimit) { throw 'Descarcarea depaseste dimensiunea kitului.' }
                             $archiveStream.Write($buffer, 0, $read)
+                            if ($ProgressId -and $progressClock.ElapsedMilliseconds -ge 1000) {
+                                Write-Output ('PRINTCONTROL-KIT-TRANSFER:{0}:D:{1}:{2}' -f $ProgressId, $archiveStream.Length, $expectedLength)
+                                $progressClock.Restart()
+                            }
                         }
                     }
                     finally {
@@ -83,6 +92,7 @@
         if ($archiveLength -notin $approvedArchives.Values) {
             throw 'Arhiva nu corespunde kitului PrintControl verificat. Instalarea a fost oprita.'
         }
+        if ($ProgressId) { Write-Output ('PRINTCONTROL-KIT-TRANSFER:{0}:V:{1}:{1}' -f $ProgressId, $archiveLength) }
         $hashAlgorithm = [Security.Cryptography.SHA256]::Create()
         $zipStream = [IO.File]::OpenRead($zipPath)
         try { $actualHash = [BitConverter]::ToString($hashAlgorithm.ComputeHash($zipStream)).Replace('-', '') }
@@ -114,4 +124,4 @@
             $mutex.Dispose()
         }
     }
-} __DRIVE_DOWNLOAD_URL__
+} __DRIVE_DOWNLOAD_URL____MESH_PROGRESS_ARGUMENT__

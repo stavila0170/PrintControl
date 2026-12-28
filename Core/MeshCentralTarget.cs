@@ -50,7 +50,6 @@ public sealed record MeshDevice(Uri Endpoint, string NodeId)
 }
 
 public sealed record MeshStation(MeshDevice Device, string Name, string Dns, bool Online);
-public sealed record MeshKitProgress(string Message, TimeSpan ReplyTimeout);
 
 public sealed class MeshCentralTarget : ITarget, IDisposable
 {
@@ -236,12 +235,16 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
     public Task<Reply> DiscoverUsbPrintersAsync(CancellationToken cancellationToken) =>
         SendAsync(new(WindowsTarget.DiscoverUsb), cancellationToken);
 
-    public static string KitInstallScript(string driveLink)
+    public static string KitInstallScript(string driveLink) => KitInstallScript(driveLink, null);
+
+    internal static string KitInstallScript(string driveLink, Guid? progressId)
     {
         var url = DriverPackage.DriveDownloadUri(driveLink.Trim()).AbsoluteUri.Replace("'", "''");
         using var script = typeof(MeshCentralTarget).Assembly.GetManifestResourceStream("PrintControl.InstallKitFromDrive.ps1")!;
         using var reader = new StreamReader(script);
-        return reader.ReadToEnd().Replace("__DRIVE_DOWNLOAD_URL__", $"'{url}'", StringComparison.Ordinal);
+        return reader.ReadToEnd()
+            .Replace("__DRIVE_DOWNLOAD_URL__", $"'{url}'", StringComparison.Ordinal)
+            .Replace("__MESH_PROGRESS_ARGUMENT__", progressId is Guid id ? $" -ProgressId '{id:N}'" : "", StringComparison.Ordinal);
     }
 
     public async Task InstallKitAsync(string driveLink, IProgress<MeshKitProgress> progress, CancellationToken cancellationToken)
@@ -268,7 +271,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
             var installationTimeout = TimeSpan.FromMinutes(6);
             deadline.CancelAfter(installationTimeout);
             progress.Report(new("Agentul a răspuns. Se așteaptă rezultatul instalării kitului…", installationTimeout));
-            await MeshCommandChannel.InstallKitAsync(socket, nodeId, driveLink, deadline.Token);
+            await MeshCommandChannel.InstallKitAsync(socket, nodeId, driveLink, progress, deadline.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -646,11 +649,17 @@ public static class MeshCommandChannel
     // Mesh appends a newline and then exit. This newline leaves an empty line after the multiline block.
     private static string PowerShellStdinBlock(string script) => ("& { " + script + " }\n").ReplaceLineEndings("\r\n");
 
-    internal static async Task InstallKitAsync(WebSocket socket, string nodeId, string driveLink, CancellationToken token)
+    internal static async Task InstallKitAsync(WebSocket socket, string nodeId, string driveLink,
+        IProgress<MeshKitProgress> progress, CancellationToken token)
     {
-        var script = MeshCentralTarget.KitInstallScript(driveLink);
+        var progressId = Guid.NewGuid();
+        var id = progressId.ToString("N");
+        var script = MeshCentralTarget.KitInstallScript(driveLink, progressId);
         var command = KitCommandForPowerShellStdin(script);
-        var result = await RunPowerShellAsync(socket, nodeId, command, Guid.NewGuid().ToString("N"), token);
+        var telemetry = new MeshKitDownloadReader(id, update => progress.Report(new(
+            update.Complete ? "Arhiva a fost descărcată. Se verifică și se instalează kitul…" : "Se descarcă kitul pe stația aleasă…",
+            Download: update)));
+        var result = await RunPowerShellAsync(socket, nodeId, command, id, token, onConsole: telemetry.Read);
         var lines = result.Replace("\r\n", "\n", StringComparison.Ordinal).Trim().Split('\n');
         if (lines[^1] == "PRINTCONTROL-KIT-OK") return;
         var error = Array.IndexOf(lines, "PRINTCONTROL-KIT-ERROR");
@@ -663,7 +672,7 @@ public static class MeshCommandChannel
     }
 
     private static async Task<string> RunPowerShellAsync(WebSocket socket, string nodeId, string command, string id,
-        CancellationToken token, Action<MeshFilesAuthorization>? authorizeFiles = null)
+        CancellationToken token, Action<MeshFilesAuthorization>? authorizeFiles = null, Action<string>? onConsole = null)
     {
         if (!MeshDevice.ValidNode(nodeId)) throw new ArgumentException("Destinația Mesh este invalidă.");
         if (command.Length > MaxCommand) throw new InvalidOperationException("Comanda depășește limita Mesh Run Commands.");
@@ -688,6 +697,11 @@ public static class MeshCommandChannel
                 Property(root, "cookie") is { Length: > 0 and <= 4096 } browser &&
                 Property(root, "rcookie") is { Length: > 0 and <= 4096 } agent)
                 authorizeFiles(new(browser, agent));
+            if (onConsole is not null && action == "msg" && Property(root, "type") == "console" &&
+                Property(root, "nodeid") is { } source &&
+                (nodeId.Contains('/') ? source == nodeId : source[(source.LastIndexOf('/') + 1)..] == nodeId) &&
+                Property(root, "value") is { } console)
+                onConsole(console);
             if (!string.Equals(Property(root, "responseid"), id, StringComparison.Ordinal) ||
                 action != "runcommands" && (action != "msg" || Property(root, "type") != "runcommands"))
                 continue;
