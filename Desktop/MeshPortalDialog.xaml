@@ -2,14 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{loc:UiLabel Source='Conectare prin portal'}" Width="585" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Background="#F4F7FA" FontFamily="Segoe UI">
     <Window.Resources>
-        <DataTemplate x:Key="PortalButtonText">
-            <TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-        </DataTemplate>
         <Style x:Key="PortalAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#DFEFF2"/>
             <Setter Property="BorderBrush" Value="#8CB4BF"/>
             <Setter Property="Foreground" Value="#174452"/>
-            <Setter Property="ContentTemplate" Value="{StaticResource PortalButtonText}"/>
+            <Setter Property="ContentTemplate" Value="{StaticResource ButtonLabel}"/>
         </Style>
     </Window.Resources>
     <Grid Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -46,12 +43,12 @@
                     </CheckBox>
                     <Button x:Name="ForgetCredential" Grid.Column="1" Content="{loc:UiLabel Source='Șterge datele de acces salvate'}" Click="ForgetCredentialClick"
                             Style="{StaticResource Danger}" Background="#FCEDEA" BorderBrush="#D9AAA4"
-                            ContentTemplate="{StaticResource PortalButtonText}" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            ContentTemplate="{StaticResource ButtonLabel}" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </Grid>
                 <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
                     <DockPanel LastChildFill="True">
                         <Button x:Name="ReadStations" DockPanel.Dock="Right" Content="{loc:UiLabel Source='Actualizează lista Mesh'}" Click="ReadStationsClick"
-                                Style="{StaticResource PortalAction}" ContentTemplate="{StaticResource PortalButtonText}" Margin="10,0,0,0"/>
+                                Style="{StaticResource PortalAction}" Margin="10,0,0,0"/>
                         <TextBlock Text="{loc:UiLabel Source='Calculatoare din Mesh'}" Style="{StaticResource Section}" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
@@ -87,11 +84,21 @@
         </ScrollViewer>
         <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="22,10,22,14">
             <StackPanel>
-                <TextBlock x:Name="FormError" Style="{StaticResource Caption}"/>
+                <TextBlock x:Name="FormError">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled, ElementName=ReadStations}" Value="False">
+                                    <Setter Property="Foreground" Value="{StaticResource StatusProgress}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                     <Button Content="{loc:UiLabel Source='Renunță'}" IsCancel="True" Background="#EAF0F6" BorderBrush="#B9C9D9" Margin="0,0,8,0"/>
-                    <Button x:Name="ReadInventory" Content="{loc:UiLabel Source='Citește inventarul'}" Style="{StaticResource Primary}"
-                            ContentTemplate="{StaticResource PortalButtonText}" IsDefault="True" Click="Accept"/>
+                    <Button x:Name="ReadInventory" Content="{loc:UiLabel Source='Citește inventarul'}" Style="{StaticResource Primary}" IsDefault="True" Click="Accept"/>
                 </StackPanel>
             </StackPanel>
         </Border>

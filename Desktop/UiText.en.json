@@ -425,6 +425,8 @@
   "Se oprește…": "Stopping…",
   "Se pornește serviciul…": "Starting the service…",
   "Se pregătește instalarea prin Mesh…": "Preparing installation through Mesh…",
+  "Se verifică dacă agentul Mesh poate rula PowerShell…": "Checking whether the Mesh agent can run PowerShell…",
+  "Agentul a răspuns. Se descarcă și se instalează kitul pe stația aleasă…": "The agent responded. Downloading and installing the kit on the selected computer…",
   "Se pregătește instalarea…": "Preparing installation…",
   "Se pregătește instalatorul oficial. Finalizează instalarea în fereastra Canon.": "Preparing the official installer. Complete installation in the Canon window.",
   "Se pregătește inventarul…": "Preparing inventory…",

@@ -8,7 +8,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -385,7 +384,8 @@ public partial class MainWindow : Window
 
     private void SetStatus(string message, bool error = false)
     {
-        StatusText.Foreground = error ? new SolidColorBrush(Color.FromRgb(153, 50, 43)) : (Brush)FindResource("Muted");
+        if (error) StatusText.SetResourceReference(TextBlock.ForegroundProperty, "StatusError");
+        else StatusText.ClearValue(TextBlock.ForegroundProperty);
         StatusText.Text = UiText.Get(message);
         StatusText.ToolTip = StatusText.Text;
     }

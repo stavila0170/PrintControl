@@ -551,7 +551,18 @@
                 <DockPanel>
                     <Button x:Name="CancelDrivePick" DockPanel.Dock="Right" Content="{loc:UiLabel Source='Renunță'}" Click="CancelDrivePickClick" Visibility="Collapsed" Margin="8,0,0,0"/>
                     <ProgressBar x:Name="BusyIndicator" DockPanel.Dock="Right" Width="72" Height="5" IsIndeterminate="True" Visibility="Collapsed"/>
-                    <TextBlock x:Name="StatusText" Style="{StaticResource Caption}" Text="{loc:UiLabel Source='Se pregătește inventarul…'}" TextTrimming="CharacterEllipsis" MaxHeight="46"/>
+                    <TextBlock x:Name="StatusText" Text="{loc:UiLabel Source='Se pregătește inventarul…'}" TextTrimming="CharacterEllipsis" MaxHeight="46">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Visibility, ElementName=BusyIndicator}" Value="Visible">
+                                        <Setter Property="Foreground" Value="{StaticResource StatusProgress}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </DockPanel>
             </Border>
         </Grid>
