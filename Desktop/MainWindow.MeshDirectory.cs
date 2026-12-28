@@ -131,10 +131,22 @@ public partial class MainWindow
         var kitStates = _profiles.Where(profile => profile.Portal is not null)
             .ToDictionary(profile => profile.Portal!.Link, profile => profile.Portal!.VerifiedKit, StringComparer.Ordinal);
         setup.ConfigureDirectory(device => kitStates.GetValueOrDefault(PortalProfile.LinkFor(device)), directoryOnly);
-        setup.KitInstalled += device =>
+        setup.KitInstalled += (device, credential, remember) =>
         {
             kitStates[PortalProfile.LinkFor(device)] = true;
             SetPortalKitState(device, available: true);
+            try
+            {
+                var scope = PortalCredentialStore.Scope(device);
+                _credentialStore.SaveUser(scope, credential.User);
+                if (remember)
+                {
+                    _credentialStore.Save(scope, credential);
+                    _changedCredentialScopes.Add(scope);
+                    MeshDirectoryCredentialsChanged(scope);
+                }
+            }
+            catch (Exception ex) when (ex is Win32Exception or ArgumentException) { setup.ShowCredentialSaveError(); }
         };
         return setup;
     }

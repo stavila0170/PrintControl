@@ -11,6 +11,12 @@ Use a portal you already have access to. Your account needs permission to view t
 
 The option to remember portal credentials uses Windows Credential Manager on the operator PC. You can remove the saved credentials from the same dialog. Two-factor authentication may require you to reconnect interactively.
 
+## Install the kit with browser SSO
+
+If the portal uses your organization's browser sign-in, open **Install kit through Mesh** for the target computer and choose **Copy and open Terminal**. Sign in on your organization's official page and run the copied command in the selected computer's PowerShell terminal. You need Terminal access and permission to install on that computer.
+
+For `PC-AUTH-CREDENTIALS`, **Update Mesh sign-in details** takes you back to the connection form and keeps the archive link. For direct installation, use credentials MeshCentral accepts for apps or the username and password of a portal-issued login token when available. [MeshCentral documentation](https://docs.meshcentral.com/meshctrl/)
+
 ## Connect a shared queue
 
 Select the host and share the printer from its details pane. On the destination computer, open **Install**, choose the shared-printer option, and enter the host. If the connection appears as registered, try activating it for the signed-in user. The access check can help identify the step that fails. MeshCentral provides the management connection. Windows still needs direct network access to the printer share.

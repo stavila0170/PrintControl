@@ -20,6 +20,8 @@ public partial class MeshKitDialog : Window
     private Func<string, IProgress<string>, CancellationToken, Task>? _remoteInstall;
 
     internal bool SelectStationRequested { get; private set; }
+    internal bool EditCredentialsRequested { get; private set; }
+    internal bool SecondFactorRequired { get; private set; }
     internal bool Installed { get; private set; }
     internal string DriveLink
     {
@@ -127,6 +129,8 @@ public partial class MeshKitDialog : Window
         try { _ = DriverPackage.DriveDownloadUri(link); }
         catch (InvalidDataException ex) { Result.Text = UiText.Get(ex.Message); return; }
         SetInstalling(true);
+        EditMeshAccess.Visibility = Visibility.Collapsed;
+        SecondFactorRequired = false;
         var saveNote = SaveRememberedLink();
         var progress = new Progress<string>(status =>
         {
@@ -146,7 +150,18 @@ public partial class MeshKitDialog : Window
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or
                                      IOException or Win32Exception or JsonException)
         {
-            if (!_lifetime.IsCancellationRequested) Result.Text = UiText.Get(ex.Message) + saveNote;
+            if (!_lifetime.IsCancellationRequested)
+            {
+                Result.Text = UiText.Get(ex.Message) + saveNote;
+                SecondFactorRequired = ex.Message.Contains("[PC-AUTH-2FA]", StringComparison.Ordinal);
+                var credentialsRejected = ex.Message.Contains("[PC-AUTH-CREDENTIALS]", StringComparison.Ordinal);
+                if (credentialsRejected && _stationTerminal is not null)
+                    Result.Text += Environment.NewLine + UiText.Get("Dacă portalul folosește SSO, alege «Copiază și deschide Terminalul» și autentifică-te în browser.");
+                if (SecondFactorRequired || credentialsRejected ||
+                    ex.Message == UiText.Get("Introdu datele contului tău în portal.") ||
+                    ex.Message == "Reconectează stația la portal înainte de instalare.")
+                    EditMeshAccess.Visibility = Visibility.Visible;
+            }
         }
         finally
         {
@@ -158,6 +173,12 @@ public partial class MeshKitDialog : Window
     {
         InstallDirect.IsEnabled = ArchiveLink.IsEnabled = RememberLink.IsEnabled =
             CopyCommand.IsEnabled = SaveScript.IsEnabled = !installing;
+    }
+
+    private void EditMeshAccessClick(object sender, RoutedEventArgs e)
+    {
+        EditCredentialsRequested = true;
+        Close();
     }
 
     private void CopyCommandClick(object sender, RoutedEventArgs e)

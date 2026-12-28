@@ -12,8 +12,12 @@
         <TextBlock x:Name="InstallInstructions" Text="{loc:UiLabel Source='Lipește comanda în terminalul PowerShell al stației din Mesh sau selectează fișierul în Run Commands. Folosește drepturi de administrator pe stația aleasă.'}"
                    Style="{StaticResource Caption}" Margin="0,8,0,0"/>
         <TextBlock x:Name="Result" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
-        <Button x:Name="InstallDirect" Content="{loc:UiLabel Source='Instalează pe stația aleasă'}" Click="InstallDirectClick"
-                Style="{StaticResource Primary}" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button x:Name="EditMeshAccess" Content="{loc:UiLabel Source='Actualizează datele de acces Mesh'}" Click="EditMeshAccessClick"
+                    Visibility="Collapsed" Margin="0,0,8,0"/>
+            <Button x:Name="InstallDirect" Content="{loc:UiLabel Source='Instalează pe stația aleasă'}" Click="InstallDirectClick"
+                    Style="{StaticResource Primary}" Visibility="Collapsed"/>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="{loc:UiLabel Source='Închide'}" IsCancel="True" Margin="0,0,8,0"/>
             <Button x:Name="SaveScript" Content="{loc:UiLabel Source='Salvează scriptul'}" Click="SaveScriptClick" Margin="0,0,8,0"/>

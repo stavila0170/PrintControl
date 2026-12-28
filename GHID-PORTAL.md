@@ -9,6 +9,12 @@ Folosește un portal la care ai deja acces. Contul trebuie să poată vedea sta�
 
 Opțiunea **Reține datele de acces pentru acest portal** folosește Windows Credential Manager pe calculatorul operatorului. Poți elimina acreditarea din același dialog. Pentru autentificările care cer un cod în doi pași, poate fi necesară reconectarea interactivă.
 
+## Instalarea kitului cu autentificare SSO
+
+Dacă portalul folosește autentificarea organizației în browser, deschide **Instalează kitul prin Mesh** pentru stația aleasă și apasă **Copiază și deschide Terminalul**. Autentifică-te în pagina oficială a organizației și rulează comanda copiată în Terminalul PowerShell al stației. Este necesar acces la Terminal și dreptul de instalare pe stație.
+
+La `PC-AUTH-CREDENTIALS`, opțiunea **Actualizează datele de acces Mesh** revine la formularul stației și păstrează linkul arhivei. Pentru instalare directă folosește datele pe care MeshCentral le acceptă pentru aplicații sau perechea unui token emis de portal, dacă această opțiune este disponibilă. [Documentația MeshCentral](https://docs.meshcentral.com/meshctrl/)
+
 ## Imprimantă partajată
 
 1. Alege stația gazdă. Selectează imprimanta și folosește **Partajează imprimanta**.

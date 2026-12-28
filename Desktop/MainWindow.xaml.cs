@@ -1884,7 +1884,8 @@ public partial class MainWindow : Window
             dialog.OfferStationSelection();
         ShowPortalSetup(dialog);
         if (dialog.Installed && portal is not null) SetPortalKitState(MeshDevice.FromLink(portal.Link), available: true);
-        if (dialog.SelectStationRequested) await ConnectPortalAsync(portal, kitDriveLink: dialog.DriveLink);
+        if (dialog.SelectStationRequested || dialog.EditCredentialsRequested)
+            await ConnectPortalAsync(portal, kitDriveLink: dialog.DriveLink, editKitCredentials: dialog.EditCredentialsRequested);
     }
 
     private async void ReconnectPortalClick(object sender, RoutedEventArgs e) => await ConnectPortalAsync(_target.Portal);
@@ -1901,11 +1902,12 @@ public partial class MainWindow : Window
         if (_target == row.Profile) SelectPrinter(row.Printer.Name);
     }
 
-    private async Task ConnectPortalAsync(PortalProfile? saved = null, string? selectPrinter = null, string? kitDriveLink = null)
+    private async Task ConnectPortalAsync(PortalProfile? saved = null, string? selectPrinter = null, string? kitDriveLink = null,
+        bool editKitCredentials = false)
     {
         if (_busy) return;
         var setup = CreatePortalDialog(saved);
-        if (kitDriveLink is not null) setup.PrepareKitInstallation(kitDriveLink);
+        if (kitDriveLink is not null) setup.PrepareKitInstallation(kitDriveLink, editKitCredentials);
         if (!ShowPortalSetup(setup)) return;
         if (setup.DirectoryResult is not null)
         {

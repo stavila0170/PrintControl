@@ -4,7 +4,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>PrintControl</AssemblyName>
-    <Version>1.8.51</Version>
+    <Version>1.8.52</Version>
     <ApplicationIcon>Assets/PrintControl.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

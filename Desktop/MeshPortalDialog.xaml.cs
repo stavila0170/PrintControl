@@ -56,6 +56,7 @@ public partial class MeshPortalDialog : Window
     private bool _filtering;
     private bool _loadingStations;
     private bool _directoryOnly;
+    private bool _requireFreshPassword;
     private string _kitLink = "";
 
     private sealed record Login(Uri Endpoint, string User, string Password, string Otp);
@@ -99,10 +100,11 @@ public partial class MeshPortalDialog : Window
 
     private void PortalAddressChanged(object sender, RoutedEventArgs e) => PopulatePortalUser();
 
-    internal void PrepareKitInstallation(string driveLink)
+    internal void PrepareKitInstallation(string driveLink, bool editCredentials = false)
     {
         _kitLink = driveLink;
         PortalHelp.Text = UiText.Get("Alege stația, apoi apasă «Instalează kitul pe stația aleasă…».");
+        _requireFreshPassword = editCredentials;
     }
 
     private void PopulatePortalUser()
@@ -119,6 +121,7 @@ public partial class MeshPortalDialog : Window
             PortalPassword.Clear();
             PortalOtp.Clear();
             SaveCredential.IsChecked = true;
+            _requireFreshPassword = false;
         }
         _userScope = scope;
         _autofilledUser = null;
@@ -143,7 +146,8 @@ public partial class MeshPortalDialog : Window
     internal MeshCentralTarget? PreparedTarget { get; private set; }
     internal IReadOnlyList<MeshStation>? DirectoryResult { get; private set; }
     internal Uri? AcceptedPortal => _acceptedLogin?.Endpoint;
-    internal event Action<MeshDevice>? KitInstalled;
+    internal event Action<MeshDevice, PortalCredential, bool>? KitInstalled;
+    internal void ShowCredentialSaveError() => FormError.Text = UiText.Get("Kitul este instalat. Windows nu a putut salva datele de acces.");
     internal bool RememberCredential => SaveCredential.IsChecked == true;
     internal void ClearSecrets()
     {
@@ -158,7 +162,7 @@ public partial class MeshPortalDialog : Window
         var user = PortalUser.Text.Trim();
         var password = PortalPassword.Password;
         var otp = PortalOtp.Password;
-        if (string.IsNullOrEmpty(password) && ReadSavedLogin(endpoint, user, otp) is { } saved)
+        if (!_requireFreshPassword && string.IsNullOrEmpty(password) && ReadSavedLogin(endpoint, user, otp) is { } saved)
             return saved;
         if (user.Length == 0 || string.IsNullOrEmpty(password))
             throw new ArgumentException(UiText.Get("Introdu datele contului tău în portal."));
@@ -180,7 +184,7 @@ public partial class MeshPortalDialog : Window
     private async void LoadStationsOnOpen(object? sender, EventArgs e)
     {
         ContentRendered -= LoadStationsOnOpen;
-        if (!string.IsNullOrWhiteSpace(DeviceLink.Text))
+        if (!_requireFreshPassword && !string.IsNullOrWhiteSpace(DeviceLink.Text))
             await ReadStationsAsync(useSavedLogin: true);
     }
 
@@ -246,6 +250,7 @@ public partial class MeshPortalDialog : Window
             var station = (StationList.SelectedItem as StationChoice)?.Station;
             var dialog = new MeshKitDialog { Owner = this, DriveLink = _kitLink };
             dialog.ForStation(device, station?.Device.NodeId == device.NodeId ? station.Name : null);
+            Login? successfulLogin = null;
             dialog.AllowRemoteInstall(async (driveLink, progress, token) =>
             {
                 var login = ReadLogin(device.Endpoint);
@@ -254,15 +259,38 @@ public partial class MeshPortalDialog : Window
                     inventory.Stations.Any(item => item.Device == destination))
                 {
                     await inventory.InstallKitAsync(destination, driveLink, progress, token);
-                    return;
                 }
-                using var target = await MeshCentralTarget.ConnectAsync(destination, PortalProfile.DefaultKitFolder,
-                    login.User, login.Password, login.Otp, token);
-                await target.InstallKitAsync(driveLink, progress, token);
+                else
+                {
+                    using var target = await MeshCentralTarget.ConnectAsync(destination, PortalProfile.DefaultKitFolder,
+                        login.User, login.Password, login.Otp, token);
+                    await target.InstallKitAsync(driveLink, progress, token);
+                }
+                successfulLogin = login;
             });
             dialog.ShowDialog();
-            if (dialog.Installed) KitInstalled?.Invoke(device);
             _kitLink = dialog.DriveLink;
+            if (dialog.Installed && successfulLogin is { } accepted)
+            {
+                _requireFreshPassword = false;
+                KitInstalled?.Invoke(device with { Endpoint = accepted.Endpoint },
+                    new PortalCredential(accepted.User, accepted.Password, accepted.Endpoint.Query),
+                    RememberCredential && string.IsNullOrWhiteSpace(accepted.Otp));
+            }
+            if (dialog.EditCredentialsRequested)
+            {
+                PortalOtp.Clear();
+                if (dialog.SecondFactorRequired) PortalOtp.Focus();
+                else
+                {
+                    _requireFreshPassword = true;
+                    PortalPassword.Clear();
+                    PortalPassword.Focus();
+                }
+                FormError.Text = UiText.Get(dialog.SecondFactorRequired
+                    ? "Introdu un cod nou în doi pași, apoi redeschide instalarea kitului."
+                    : "Pentru instalarea directă, introdu datele acceptate de MeshCentral sau perechea unui token emis de portal.");
+            }
         }
         catch (ArgumentException ex) { FormError.Text = UiText.Get(ex.Message); }
     }
