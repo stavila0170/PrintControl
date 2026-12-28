@@ -12,6 +12,11 @@
         <TextBlock x:Name="InstallInstructions" Text="{loc:UiLabel Source='Lipește comanda în terminalul PowerShell al stației din Mesh sau selectează fișierul în Run Commands. Folosește drepturi de administrator pe stația aleasă.'}"
                    Style="{StaticResource Caption}" Margin="0,8,0,0"/>
         <TextBlock x:Name="Result" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+        <StackPanel x:Name="WaitingProgress" Margin="0,8,0,0" Visibility="Collapsed">
+            <ProgressBar Height="7" IsIndeterminate="True" Foreground="{StaticResource StatusProgress}" Background="#DFEAF4"
+                         AutomationProperties.Name="{loc:UiLabel Source='Așteptarea răspunsului Mesh'}"/>
+            <TextBlock x:Name="WaitingTime" Style="{StaticResource Caption}" Margin="0,5,0,0"/>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
             <Button x:Name="EditMeshAccess" Content="{loc:UiLabel Source='Actualizează datele de acces Mesh'}" Click="EditMeshAccessClick"
                     Visibility="Collapsed" Margin="0,0,8,0"/>

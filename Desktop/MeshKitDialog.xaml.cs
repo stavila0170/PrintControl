@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace PrintControl;
@@ -18,7 +19,10 @@ public partial class MeshKitDialog : Window
     private string? _savedLink;
     private Uri? _stationTerminal;
     private readonly CancellationTokenSource _lifetime = new();
-    private Func<string, IProgress<string>, CancellationToken, Task>? _remoteInstall;
+    private readonly Stopwatch _installationClock = new();
+    private readonly DispatcherTimer _waitingTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private TimeSpan? _replyDeadline;
+    private Func<string, IProgress<MeshKitProgress>, CancellationToken, Task>? _remoteInstall;
     private bool _installing;
 
     internal bool SelectStationRequested { get; private set; }
@@ -54,8 +58,13 @@ public partial class MeshKitDialog : Window
             ShowResult(UiText.Get("Windows nu a putut încărca linkul salvat."), "StatusError");
         }
         RememberLink.Unchecked += (_, _) => ForgetLink();
+        _waitingTimer.Tick += (_, _) => UpdateWaitingTime();
         Closing += OnClosing;
-        Closed += (_, _) => _lifetime.Cancel();
+        Closed += (_, _) =>
+        {
+            _waitingTimer.Stop();
+            _lifetime.Cancel();
+        };
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -112,7 +121,7 @@ public partial class MeshKitDialog : Window
         catch (Win32Exception) { ShowResult(UiText.Get("Windows nu a putut șterge linkul salvat."), "StatusError"); }
     }
 
-    internal void AllowRemoteInstall(Func<string, IProgress<string>, CancellationToken, Task> install)
+    internal void AllowRemoteInstall(Func<string, IProgress<MeshKitProgress>, CancellationToken, Task> install)
     {
         _remoteInstall = install;
         InstallDirect.Visibility = Visibility.Visible;
@@ -144,9 +153,12 @@ public partial class MeshKitDialog : Window
         EditMeshAccess.Visibility = Visibility.Collapsed;
         SecondFactorRequired = false;
         var saveNote = SaveRememberedLink();
-        var progress = new Progress<string>(status =>
+        var progress = new Progress<MeshKitProgress>(status =>
         {
-            if (!_lifetime.IsCancellationRequested && _installing) ShowResult(UiText.Get(status), "StatusProgress");
+            if (_lifetime.IsCancellationRequested || !_installing) return;
+            _replyDeadline = _installationClock.Elapsed + status.ReplyTimeout;
+            ShowResult(UiText.Get(status.Message), "StatusProgress");
+            UpdateWaitingTime();
         });
         try
         {
@@ -195,6 +207,33 @@ public partial class MeshKitDialog : Window
         InstallDirect.IsEnabled = ArchiveLink.IsEnabled = RememberLink.IsEnabled =
             CopyCommand.IsEnabled = SaveScript.IsEnabled = CloseButton.IsEnabled = !installing;
         CloseButton.ToolTip = installing ? UiText.Get("Așteaptă rezultatul instalării pentru a închide fereastra.") : null;
+        WaitingProgress.Visibility = installing ? Visibility.Visible : Visibility.Collapsed;
+        if (installing)
+        {
+            _replyDeadline = null;
+            _installationClock.Restart();
+            UpdateWaitingTime();
+            _waitingTimer.Start();
+        }
+        else
+        {
+            _installationClock.Stop();
+            _waitingTimer.Stop();
+        }
+    }
+
+    private void UpdateWaitingTime()
+    {
+        var elapsed = _installationClock.Elapsed;
+        var elapsedLabel = elapsed.ToString(@"mm\:ss");
+        if (_replyDeadline is not { } deadline)
+        {
+            WaitingTime.Text = UiText.Format($"Timp scurs {elapsedLabel}");
+            return;
+        }
+        var secondsLeft = Math.Max(0, Math.Ceiling((deadline - elapsed).TotalSeconds));
+        var remainingLabel = TimeSpan.FromSeconds(secondsLeft).ToString(@"mm\:ss");
+        WaitingTime.Text = UiText.Format($"Timp scurs {elapsedLabel} · Limită răspuns Mesh {remainingLabel}");
     }
 
     private void EditMeshAccessClick(object sender, RoutedEventArgs e)

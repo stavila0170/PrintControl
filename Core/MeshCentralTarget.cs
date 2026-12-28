@@ -50,6 +50,7 @@ public sealed record MeshDevice(Uri Endpoint, string NodeId)
 }
 
 public sealed record MeshStation(MeshDevice Device, string Name, string Dns, bool Online);
+public sealed record MeshKitProgress(string Message, TimeSpan ReplyTimeout);
 
 public sealed class MeshCentralTarget : ITarget, IDisposable
 {
@@ -120,7 +121,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
             return target;
         }
 
-        public async Task InstallKitAsync(MeshDevice device, string driveLink, IProgress<string> progress,
+        public async Task InstallKitAsync(MeshDevice device, string driveLink, IProgress<MeshKitProgress> progress,
             CancellationToken cancellationToken)
         {
             if (_session is not { } session || !Stations.Any(station => station.Device == device))
@@ -243,7 +244,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
         return reader.ReadToEnd().Replace("__DRIVE_DOWNLOAD_URL__", $"'{url}'", StringComparison.Ordinal);
     }
 
-    public async Task InstallKitAsync(string driveLink, IProgress<string> progress, CancellationToken cancellationToken)
+    public async Task InstallKitAsync(string driveLink, IProgress<MeshKitProgress> progress, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try { await InstallCheckedKitAsync(_socket, _device.NodeId, driveLink, progress, cancellationToken); }
@@ -251,7 +252,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
     }
 
     private static async Task InstallCheckedKitAsync(WebSocket socket, string nodeId, string driveLink,
-        IProgress<string> progress, CancellationToken cancellationToken)
+        IProgress<MeshKitProgress> progress, CancellationToken cancellationToken)
     {
         if (socket.State != WebSocketState.Open)
             throw new InvalidOperationException("Reconectează stația la portal înainte de instalare.");
@@ -259,12 +260,14 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
         var agentReady = false;
         try
         {
-            progress.Report("Se verifică dacă agentul Mesh poate rula PowerShell…");
-            deadline.CancelAfter(TimeSpan.FromSeconds(15));
+            var agentTimeout = TimeSpan.FromSeconds(15);
+            deadline.CancelAfter(agentTimeout);
+            progress.Report(new("Se verifică dacă agentul Mesh poate rula PowerShell…", agentTimeout));
             await MeshCommandChannel.CheckKitAgentAsync(socket, nodeId, deadline.Token);
             agentReady = true;
-            deadline.CancelAfter(TimeSpan.FromMinutes(6));
-            progress.Report("Agentul a răspuns. Se descarcă și se instalează kitul pe stația aleasă…");
+            var installationTimeout = TimeSpan.FromMinutes(6);
+            deadline.CancelAfter(installationTimeout);
+            progress.Report(new("Agentul a răspuns. Se așteaptă rezultatul instalării kitului…", installationTimeout));
             await MeshCommandChannel.InstallKitAsync(socket, nodeId, driveLink, deadline.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
