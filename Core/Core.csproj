@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="PrintWorker.ps1;RunWorker.ps1;ActiveUsers.ps1;SharedPrinting.ps1;SharedPrinterSession.ps1;PrinterRegistry.ps1;DriverTransfer.ps1;DriverTransferStorage.ps1;RunDriverTransferBlocks.ps1;PrinterConnectionDiagnostic.ps1" />
+    <EmbeddedResource Include="InstallKitFromDrive.ps1" LogicalName="PrintControl.InstallKitFromDrive.ps1" />
+    <EmbeddedResource Include="SharedPrinterNative.cs.txt" WithCulture="false" LogicalName="Core.SharedPrinterNative.cs.txt" />
+  </ItemGroup>
+</Project>

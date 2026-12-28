@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+/.vs/
+/out/
+/outputs/
+*.user
+*.suo
+*.zip
+*.pfx
+*.p12
+*.pem
+*.key
+.env
+.env.*
+client_secret*.json
+releu*.json

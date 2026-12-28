@@ -1,0 +1,17 @@
+<Window x:Class="PrintControl.DriverModelDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Driver original" Width="510" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Background="#F4F7FA" FontFamily="Segoe UI">
+    <StackPanel Margin="22">
+        <TextBlock x:Name="QueueName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="Alege un driver disponibil sau scrie modelul exact. PrintControl verifică pachetele producătorilor din catalog și caută alternativa potrivită în Windows Update."
+                   Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+        <TextBlock x:Name="PreviousResult" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="Collapsed"/>
+        <TextBlock Text="Model sau driver original" Style="{StaticResource FieldLabel}"/>
+        <ComboBox x:Name="Models" IsEditable="True" AutomationProperties.Name="Model sau driver original"/>
+        <TextBlock x:Name="FormError" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Renunță" IsCancel="True" Margin="0,0,8,0"/>
+            <Button Content="Continuă" Style="{StaticResource Primary}" IsDefault="True" Click="Accept"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

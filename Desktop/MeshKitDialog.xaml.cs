@@ -1,0 +1,195 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace PrintControl;
+
+public partial class MeshKitDialog : Window
+{
+    private readonly string _credentialTarget;
+    private string? _savedLink;
+    private Uri? _stationTerminal;
+    private readonly CancellationTokenSource _lifetime = new();
+    private Func<string, IProgress<string>, CancellationToken, Task>? _remoteInstall;
+
+    internal bool SelectStationRequested { get; private set; }
+    internal bool Installed { get; private set; }
+    internal string DriveLink
+    {
+        get => ArchiveLink.Text.Trim();
+        set { if (value.Length > 0) ArchiveLink.Text = value; }
+    }
+
+    public MeshKitDialog() : this("PrintControl/MeshKit/LastDriveLink") { }
+
+    internal MeshKitDialog(string credentialTarget)
+    {
+        _credentialTarget = credentialTarget;
+        InitializeComponent();
+        try
+        {
+            var blob = WindowsCredentialStore.Read(_credentialTarget);
+            if (blob is not null)
+            {
+                try { _savedLink = Encoding.UTF8.GetString(blob); }
+                finally { CryptographicOperations.ZeroMemory(blob); }
+                _ = DriverPackage.DriveDownloadUri(_savedLink);
+                ArchiveLink.Text = _savedLink;
+                RememberLink.IsChecked = true;
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidDataException)
+        {
+            Result.Text = "Windows nu a putut încărca linkul salvat.";
+        }
+        RememberLink.Unchecked += (_, _) => ForgetLink();
+        Closing += (_, _) => SaveRememberedLink();
+        Closed += (_, _) => _lifetime.Cancel();
+    }
+
+    internal void ForStation(MeshDevice device, string? name)
+    {
+        var node = Uri.EscapeDataString(device.NodeId.Split('/')[^1])
+            .Replace("%24", "$", StringComparison.Ordinal).Replace("%40", "@", StringComparison.Ordinal);
+        var query = $"node={node}&gotonode={node}&viewmode=12";
+        if (device.Endpoint.Query.Length > 0) query += "&" + device.Endpoint.Query[1..];
+        _stationTerminal = new UriBuilder(PortalProfile.LinkFor(device)) { Query = query }.Uri;
+        var label = name ?? $"{device.Endpoint.Host} · {Uri.UnescapeDataString(node)[..8]}…";
+        StationInfo.Text = $"Stație selectată: {label}";
+        StationInfo.Visibility = Visibility.Visible;
+        CopyCommand.Content = "Copiază și deschide Terminalul";
+    }
+
+    private string SaveRememberedLink()
+    {
+        var link = DriveLink;
+        if (RememberLink.IsChecked != true || link.Length == 0 || link == _savedLink) return "";
+        try
+        {
+            _ = DriverPackage.DriveDownloadUri(link);
+            var blob = Encoding.UTF8.GetBytes(link);
+            try { WindowsCredentialStore.Save(_credentialTarget, blob); }
+            finally { CryptographicOperations.ZeroMemory(blob); }
+            _savedLink = link;
+            return "";
+        }
+        catch (InvalidDataException) { return ""; }
+        catch (Exception ex) when (ex is Win32Exception or ArgumentException)
+        {
+            return " Windows nu a putut reține linkul.";
+        }
+    }
+
+    private void ForgetLink()
+    {
+        try
+        {
+            WindowsCredentialStore.Delete(_credentialTarget);
+            _savedLink = null;
+            Result.Text = "Linkul salvat a fost șters.";
+        }
+        catch (Win32Exception) { Result.Text = "Windows nu a putut șterge linkul salvat."; }
+    }
+
+    internal void AllowRemoteInstall(Func<string, IProgress<string>, CancellationToken, Task> install)
+    {
+        _remoteInstall = install;
+        InstallDirect.Visibility = Visibility.Visible;
+        InstallDirect.IsDefault = true;
+        CopyCommand.IsDefault = false;
+        InstallInstructions.Text = "Instalarea directă folosește PowerShell prin Run Commands, cu drepturile agentului Mesh.";
+    }
+
+    internal void OfferStationSelection()
+    {
+        InstallDirect.Content = "Alege stația pentru instalare";
+        InstallDirect.Visibility = Visibility.Visible;
+    }
+
+    internal static string CommandFor(string shareLink) => MeshCentralTarget.KitInstallScript(shareLink);
+
+    private async void InstallDirectClick(object sender, RoutedEventArgs e)
+    {
+        if (_remoteInstall is null)
+        {
+            SelectStationRequested = true;
+            Close();
+            return;
+        }
+        var link = ArchiveLink.Text.Trim();
+        try { _ = DriverPackage.DriveDownloadUri(link); }
+        catch (InvalidDataException ex) { Result.Text = ex.Message; return; }
+        SetInstalling(true);
+        var saveNote = SaveRememberedLink();
+        var progress = new Progress<string>(status =>
+        {
+            if (!_lifetime.IsCancellationRequested && !InstallDirect.IsEnabled) Result.Text = status;
+        });
+        try
+        {
+            Result.Text = "Se pregătește instalarea prin Mesh…";
+            await _remoteInstall(link, progress, _lifetime.Token);
+            if (!_lifetime.IsCancellationRequested)
+            {
+                Installed = true;
+                Result.Text = "Stația a confirmat instalarea kitului." + saveNote;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or
+                                     IOException or Win32Exception or JsonException)
+        {
+            if (!_lifetime.IsCancellationRequested) Result.Text = ex.Message + saveNote;
+        }
+        finally
+        {
+            if (!_lifetime.IsCancellationRequested) SetInstalling(false);
+        }
+    }
+
+    private void SetInstalling(bool installing)
+    {
+        InstallDirect.IsEnabled = ArchiveLink.IsEnabled = RememberLink.IsEnabled =
+            CopyCommand.IsEnabled = SaveScript.IsEnabled = !installing;
+    }
+
+    private void CopyCommandClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(CommandFor(ArchiveLink.Text));
+            Result.Text = "Comanda a fost copiată." + SaveRememberedLink();
+            if (_stationTerminal is not null)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(_stationTerminal.AbsoluteUri) { UseShellExecute = true });
+                    Result.Text += " Lipește comanda în Terminalul PowerShell deschis în portal.";
+                }
+                catch (Win32Exception) { Result.Text += " Browserul nu a putut fi deschis."; }
+            }
+        }
+        catch (InvalidDataException ex) { Result.Text = ex.Message; }
+        catch (ExternalException) { Result.Text = "Clipboard-ul este ocupat. Poți salva scriptul ca fișier."; }
+    }
+
+    private void SaveScriptClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var script = CommandFor(ArchiveLink.Text);
+            var dialog = new SaveFileDialog { FileName = "Instaleaza-PrintControl-prin-Mesh.ps1", Filter = "PowerShell (*.ps1)|*.ps1" };
+            if (dialog.ShowDialog(this) != true) return;
+            File.WriteAllText(dialog.FileName, script);
+            Result.Text = "Scriptul a fost salvat." + SaveRememberedLink();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Result.Text = ex.Message; }
+    }
+}

@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Drawing.Printing;
+using System.Runtime.InteropServices;
+
+namespace PrintControl
+{
+    public static class PrinterSession
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ConnectionInfo
+        {
+            public uint Flags;
+            public IntPtr DriverName;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PrinterInfo4
+        {
+            public IntPtr Name;
+            public IntPtr Server;
+            public uint Attributes;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PrinterDefaults
+        {
+            public IntPtr DataType;
+            public IntPtr DeviceMode;
+            public uint Access;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JobInfo1
+        {
+            public uint Id;
+            public IntPtr Printer;
+            public IntPtr Machine;
+            public IntPtr User;
+            public IntPtr Document;
+            public IntPtr DataType;
+            public IntPtr StatusText;
+            public JobStatus Status;
+            public uint Priority;
+            public uint Position;
+            public uint Pages;
+            public uint PagesPrinted;
+            public ushort Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds;
+        }
+
+        [Flags]
+        private enum JobStatus : uint
+        {
+            InQueue = 0, Paused = 1, Error = 2, Deleting = 4, Spooling = 8, Printing = 16,
+            Offline = 32, PaperOut = 64, Printed = 128, Deleted = 256, Blocked = 512,
+            UserIntervention = 1024, Restarting = 2048, Complete = 4096, Retained = 8192
+        }
+
+        public sealed class QueueJob
+        {
+            public uint Id { get; set; }
+            public string User { get; set; }
+            public string Document { get; set; }
+            public string Status { get; set; }
+            public uint Pages { get; set; }
+        }
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumPrintersW(uint flags, string name, uint level, IntPtr buffer, uint size,
+            out uint needed, out uint returned);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool AddPrinterConnection2W(IntPtr window, string printer, uint level, ref ConnectionInfo info);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool DeletePrinterConnectionW(string printer);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool OpenPrinterW(string name, out IntPtr handle, ref PrinterDefaults defaults);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetPrinterW(IntPtr handle, uint level, IntPtr info, uint command);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumJobsW(IntPtr printer, uint first, uint count, uint level, IntPtr data,
+            uint size, out uint needed, out uint returned);
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetJobW(IntPtr printer, uint job, uint level, IntPtr info, uint command);
+
+        [DllImport("winspool.drv")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ClosePrinter(IntPtr handle);
+
+        public static int Verify(string address, string queue)
+        {
+            try { Find(address, queue); return 0; }
+            catch (Win32Exception error) { return error.NativeErrorCode; }
+        }
+
+        public static string Find(string address, string queue)
+        {
+            foreach (string name in ReadConnections())
+                if (MatchesPrinter(address, queue, name, null)) return name;
+            throw new Win32Exception(65002);
+        }
+
+        public static string[] ReadConnections()
+        {
+            // Level 4 is the local spooler cache, including established connections in this session.
+            const uint localAndConnections = 2 | 4;
+            const int insufficientBuffer = 122;
+            uint needed, returned;
+            if (EnumPrintersW(localAndConnections, null, 4, IntPtr.Zero, 0, out needed, out returned))
+                return new string[0];
+            int error = Marshal.GetLastWin32Error();
+            if (error != insufficientBuffer || needed == 0)
+                throw new Win32Exception(error != 0 ? error : 31);
+
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                IntPtr buffer = Marshal.AllocHGlobal(checked((int)needed));
+                try
+                {
+                    if (EnumPrintersW(localAndConnections, null, 4, buffer, needed, out needed, out returned))
+                    {
+                        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        int width = Marshal.SizeOf(typeof(PrinterInfo4));
+                        for (int index = 0; index < returned; index++)
+                        {
+                            var printer = (PrinterInfo4)Marshal.PtrToStructure(IntPtr.Add(buffer, index * width), typeof(PrinterInfo4));
+                            string name = Marshal.PtrToStringUni(printer.Name);
+                            string server = Marshal.PtrToStringUni(printer.Server);
+                            if (String.IsNullOrEmpty(name)) continue;
+                            if (name.StartsWith(@"\\", StringComparison.Ordinal))
+                            {
+                                string[] parts = name.Substring(2).Split(new[] { '\\' }, 2);
+                                if (parts.Length == 2 && (String.IsNullOrEmpty(server) || SameHost(parts[0], server)))
+                                    names.Add(name);
+                            }
+                            else if (!String.IsNullOrEmpty(server) && (printer.Attributes & 0x10) != 0)
+                                names.Add(@"\\" + server.TrimStart('\\') + "\\" + name);
+                        }
+                        var result = new string[names.Count];
+                        names.CopyTo(result);
+                        return result;
+                    }
+                    error = Marshal.GetLastWin32Error();
+                    if (error != insufficientBuffer || needed == 0)
+                        throw new Win32Exception(error != 0 ? error : 31);
+                }
+                finally { Marshal.FreeHGlobal(buffer); }
+            }
+            throw new Win32Exception(insufficientBuffer);
+        }
+
+        public static int Disconnect(string address, string queue)
+        {
+            int lastError = 0;
+            foreach (string name in ReadConnections())
+            {
+                if (!MatchesPrinter(address, queue, name, null) || DeletePrinterConnectionW(name)) continue;
+                lastError = Marshal.GetLastWin32Error();
+                if (!SameName(name, address) && (lastError == 1801 || lastError == 2) && DeletePrinterConnectionW(address))
+                    lastError = 0;
+            }
+            int remaining = Verify(address, queue);
+            if (remaining == 65002) return 0;
+            return remaining != 0 ? remaining : lastError != 0 ? lastError : 65006;
+        }
+
+        public static bool MatchesPrinter(string address, string queue, string name, string server)
+        {
+            if (String.IsNullOrEmpty(name)) return false;
+            string[] expected = address.Substring(2).Split(new[] { '\\' }, 2);
+            string[] observed = name.StartsWith(@"\\", StringComparison.Ordinal)
+                ? name.Substring(2).Split(new[] { '\\' }, 2)
+                : new[] { server, name };
+            return observed.Length == 2 && SameHost(expected[0], observed[0]) &&
+                (SameName(expected[1], observed[1]) || SameName(queue, observed[1])) &&
+                (String.IsNullOrEmpty(server) || SameHost(expected[0], server));
+        }
+
+        private static bool SameHost(string expected, string observed)
+        {
+            if (String.IsNullOrEmpty(observed)) return false;
+            observed = observed.TrimStart('\\');
+            return SameName(expected, observed) ||
+                ((expected.IndexOf('.') < 0 || observed.IndexOf('.') < 0) &&
+                 SameName(expected.Split('.')[0], observed.Split('.')[0]));
+        }
+
+        private static bool SameName(string first, string second)
+        {
+            return String.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static void SetPaused(string printer, bool paused)
+        {
+            const uint administer = 4;
+            const uint pause = 1;
+            const uint resume = 2;
+            var defaults = new PrinterDefaults { Access = administer };
+            IntPtr handle;
+            if (!OpenPrinterW(printer, out handle, ref defaults)) throw new Win32Exception();
+            try
+            {
+                if (!SetPrinterW(handle, 0, IntPtr.Zero, paused ? pause : resume)) throw new Win32Exception();
+            }
+            finally { ClosePrinter(handle); }
+        }
+
+        public static QueueJob[] ReadJobs(string printer)
+        {
+            IntPtr handle = OpenForUse(printer);
+            try { return ReadJobs(handle); }
+            finally { ClosePrinter(handle); }
+        }
+
+        public static int CancelJob(string printer, uint id, string document, string user)
+        {
+            const uint delete = 5;
+            IntPtr handle = OpenForUse(printer);
+            try
+            {
+                foreach (var job in ReadJobs(handle))
+                {
+                    if (job.Id != id || !String.Equals(job.Document, document, StringComparison.Ordinal) ||
+                        !SameName(job.User, user)) continue;
+                    if (!SetJobW(handle, id, 0, IntPtr.Zero, delete)) throw new Win32Exception();
+                    return 0;
+                }
+                return 65004;
+            }
+            finally { ClosePrinter(handle); }
+        }
+
+        private static IntPtr OpenForUse(string printer)
+        {
+            const uint use = 8;
+            var defaults = new PrinterDefaults { Access = use };
+            IntPtr handle;
+            if (!OpenPrinterW(printer, out handle, ref defaults)) throw new Win32Exception();
+            return handle;
+        }
+
+        private static QueueJob[] ReadJobs(IntPtr handle)
+        {
+            const int insufficientBuffer = 122;
+            uint needed, returned;
+            if (EnumJobsW(handle, 0, UInt32.MaxValue, 1, IntPtr.Zero, 0, out needed, out returned))
+                return new QueueJob[0];
+            int error = Marshal.GetLastWin32Error();
+            for (int attempt = 0; attempt < 3 && error == insufficientBuffer && needed > 0; attempt++)
+            {
+                IntPtr buffer = Marshal.AllocHGlobal(checked((int)needed));
+                try
+                {
+                    if (EnumJobsW(handle, 0, UInt32.MaxValue, 1, buffer, needed, out needed, out returned))
+                    {
+                        var result = new QueueJob[returned];
+                        int width = Marshal.SizeOf(typeof(JobInfo1));
+                        for (int index = 0; index < result.Length; index++)
+                        {
+                            var job = (JobInfo1)Marshal.PtrToStructure(IntPtr.Add(buffer, index * width), typeof(JobInfo1));
+                            result[index] = new QueueJob
+                            {
+                                Id = job.Id, User = Marshal.PtrToStringUni(job.User) ?? "",
+                                Document = Marshal.PtrToStringUni(job.Document) ?? "",
+                                Status = Marshal.PtrToStringUni(job.StatusText) ?? job.Status.ToString(),
+                                Pages = job.Pages
+                            };
+                        }
+                        return result;
+                    }
+                    error = Marshal.GetLastWin32Error();
+                }
+                finally { Marshal.FreeHGlobal(buffer); }
+            }
+            throw new Win32Exception(error);
+        }
+
+        public static void PrintTestPage(string printer, string machine)
+        {
+            using (var document = new PrintDocument())
+            {
+                document.PrinterSettings.PrinterName = printer;
+                document.PrinterSettings.PrintToFile = false;
+                document.PrintController = new StandardPrintController();
+                document.DocumentName = "PrintControl - pagină de test";
+                document.PrintPage += (sender, page) => DrawTestPage(page, printer, machine);
+                document.Print();
+            }
+        }
+
+        private static void DrawTestPage(PrintPageEventArgs page, string printer, string machine)
+        {
+            var area = page.MarginBounds;
+            using (var title = new Font("Segoe UI", 20, FontStyle.Bold))
+            using (var text = new Font("Segoe UI", 11))
+            {
+                page.Graphics.DrawString("PrintControl — pagină de test", title, Brushes.Black, area.Left, area.Top);
+                page.Graphics.DrawString("Imprimantă  " + printer, text, Brushes.Black,
+                    new RectangleF(area.Left, area.Top + 52, area.Width, 50));
+                page.Graphics.DrawString("Calculator  " + machine + "\r\n" + DateTime.Now.ToString("g"), text,
+                    Brushes.Black, area.Left, area.Top + 110);
+            }
+        }
+
+        public static int Connect(string printer, string driver)
+        {
+            const uint useLocalDriver = 0x20;
+            const uint noDialog = 0x40;
+            var name = Marshal.StringToHGlobalUni(driver);
+            try
+            {
+                var info = new ConnectionInfo { Flags = useLocalDriver | noDialog, DriverName = name };
+                if (AddPrinterConnection2W(IntPtr.Zero, printer, 1, ref info))
+                    return 0;
+                int error = Marshal.GetLastWin32Error();
+                return error != 0 ? error : 31;
+            }
+            finally { Marshal.FreeHGlobal(name); }
+        }
+    }
+}
