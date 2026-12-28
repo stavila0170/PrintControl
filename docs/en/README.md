@@ -20,7 +20,7 @@ PrintControl is a portable Windows utility for managing printers on your own PC 
 2. Choose the local computer to view its printers. The demo in **Connections** lets you explore with sample data.
 3. Run as administrator if Windows requires elevation for an installation, removal, or service restart.
 
-Choose **Română** or **English** from the **App language** list in the sidebar. The prompt and buttons appear in the selected language. Choose **Restart now** or **Later**. If you choose Later, the new language applies the next time you open PrintControl. Other Windows dialogs and event logs use the languages provided by Windows and the managed computer.
+Choose **Română** or **English** from the **App language** list in the sidebar. Each option has a flag. The prompt and buttons appear in the selected language. Choose **Restart now** or **Later**. If you choose Later, the new language applies the next time you open PrintControl. Other Windows dialogs and event logs use the languages provided by Windows and the managed computer.
 
 ## Guides
 

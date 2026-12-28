@@ -25,8 +25,8 @@
                                Foreground="White" FontWeight="SemiBold" Margin="2,16,0,5"/>
                     <ComboBox x:Name="LanguagePicker" Style="{StaticResource LanguagePickerStyle}"
                               AutomationProperties.LabeledBy="{Binding ElementName=LanguageLabel}">
-                        <ComboBoxItem x:Name="RomanianLanguage" Content="Română"/>
-                        <ComboBoxItem x:Name="EnglishLanguage" Content="English"/>
+                        <ComboBoxItem x:Name="RomanianLanguage" Content="Română" ContentTemplate="{StaticResource RomanianLanguageOption}"/>
+                        <ComboBoxItem x:Name="EnglishLanguage" Content="English" ContentTemplate="{StaticResource EnglishLanguageOption}"/>
                     </ComboBox>
                     <TextBlock x:Name="LanguageNotice" Text="{loc:UiLabel Source='Limba se va schimba la următoarea pornire.'}"
                                Foreground="#C3D5E7" TextWrapping="Wrap" Margin="2,5,0,0" Visibility="Collapsed"/>
