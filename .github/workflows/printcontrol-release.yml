@@ -1,0 +1,90 @@
+name: Publică PrintControl în Releases
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/printcontrol-release.json
+      - .github/workflows/printcontrol-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: printcontrol-github-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verifică și publică executabilul portabil
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $manifestJson = gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/.github/printcontrol-release.json?ref=$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Manifestul de lansare nu poate fi citit.' }
+          $manifest = $manifestJson | ConvertFrom-Json
+          $version = [string]$manifest.version
+          $hash = ([string]$manifest.sha256).ToLowerInvariant()
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $hash -notmatch '^[a-f0-9]{64}$') {
+            throw 'Verifică versiunea și SHA-256 din manifestul de lansare.'
+          }
+          $tag = "v$version"
+          function Get-PrintControlRelease {
+            $response = gh api --paginate "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == `"$tag`")"
+            if ($LASTEXITCODE -ne 0) { throw "GitHub nu a putut verifica release-ul $tag." }
+            if ($response) { $response | ConvertFrom-Json }
+          }
+          $release = Get-PrintControlRelease
+          $existing = @($release.assets | Where-Object name -eq 'PrintControl.exe') | Select-Object -First 1
+          if ($existing -and $existing.digest -ne "sha256:$hash") {
+            throw "Fișierul publicat pentru $tag are alt SHA-256. Publică următoarea versiune cu un număr nou."
+          }
+          if ($existing -and -not $release.draft) {
+            Write-Output "PrintControl $version este deja disponibil și verificat."
+            return
+          }
+          if ($release -and -not $release.draft) { throw "Versiunea publică $tag există fără executabil." }
+
+          if (-not $existing) {
+            $fileId = '1uIQ_6HJ1sJ5KwSPu9_18Br59d7H_VZf4'
+            $asset = Join-Path $env:RUNNER_TEMP 'PrintControl.exe'
+            $drive = Invoke-WebRequest -Uri "https://drive.google.com/uc?export=download&id=$fileId" -OutFile $asset -PassThru -TimeoutSec 120
+            if ($drive.Headers['Content-Type'] -match 'text/html') {
+              $form = [regex]::Match((Get-Content -LiteralPath $asset -Raw), '<form\b[^>]*id="download-form"[^>]*>(.*?)</form>', 'Singleline')
+              if (-not $form.Success -or $form.Value -notmatch 'action="https://drive\.usercontent\.google\.com/download"') {
+                throw 'Drive nu a oferit formularul de descărcare a fișierului public.'
+              }
+              $fields = @{}
+              foreach ($field in [regex]::Matches($form.Groups[1].Value, '<input\b[^>]*name="([^"]+)"[^>]*value="([^"]*)"[^>]*>')) {
+                $fields[$field.Groups[1].Value] = [System.Net.WebUtility]::HtmlDecode($field.Groups[2].Value)
+              }
+              if ($fields['id'] -ne $fileId -or $fields['export'] -ne 'download') { throw 'Drive a indicat alt fișier.' }
+              $query = ($fields.GetEnumerator() | ForEach-Object { [uri]::EscapeDataString($_.Key) + '=' + [uri]::EscapeDataString($_.Value) }) -join '&'
+              Invoke-WebRequest -Uri "https://drive.usercontent.google.com/download?$query" -OutFile $asset -TimeoutSec 120
+            }
+            $assetHash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+            $assetVersion = ((Get-Item -LiteralPath $asset).VersionInfo.ProductVersion -split '\+')[0]
+            if ($assetHash -ne $hash -or $assetVersion -ne $version) { throw 'Fișierul din Drive diferă de executabilul validat în manifest.' }
+          }
+
+          if (-not $release) {
+            $notes = "Executabil portabil pentru Windows x64, cu .NET Desktop Runtime 8 inclus.`n`nSHA-256`n`n$hash`n`n[Ghiduri și instrucțiuni](https://github.com/$repo#readme)"
+            gh release create $tag --repo $repo --target $env:GITHUB_SHA --title "PrintControl $version" --notes $notes --draft
+            if ($LASTEXITCODE -ne 0) { throw "GitHub nu a putut pregăti release-ul $tag." }
+          }
+          if (-not $existing) {
+            gh release upload $tag $asset --repo $repo
+            if ($LASTEXITCODE -ne 0) { throw 'Încărcarea executabilului în Releases a eșuat.' }
+          }
+          $uploaded = (Get-PrintControlRelease).assets | Where-Object name -eq 'PrintControl.exe' | Select-Object -First 1
+          if ($uploaded.digest -ne "sha256:$hash") { throw 'GitHub nu a confirmat amprenta executabilului încărcat.' }
+          gh release edit $tag --repo $repo --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Publicarea release-ului $tag a eșuat." }
