@@ -578,6 +578,7 @@
   "Vezi adresa imprimantei partajate": "View the shared printer path",
   "Windows nu a confirmat lista driverelor de pe {0}.": "Windows did not confirm the driver list on {0}.",
   "Windows nu a pornit PrintControl ca administrator.": "Windows did not start PrintControl as administrator.",
+  "Deschide imprimantele locale": "Open local printers",
   "Deconectată": "Offline",
   "Eroare": "Error",
   "În lucru": "Printing",

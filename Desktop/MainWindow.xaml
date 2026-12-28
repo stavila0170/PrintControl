@@ -6,13 +6,16 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="209"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Background="{StaticResource Navy}" Padding="17,24,17,18">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="2,0,0,30">
+                <Button x:Name="LocalPrintersShortcut" DockPanel.Dock="Top" Style="{StaticResource Nav}"
+                        Margin="0,0,0,26" Padding="1,3" Click="LocalPrintersShortcutClick"
+                        ToolTip="{loc:UiLabel Source='Deschide imprimantele locale'}"
+                        AutomationProperties.Name="{loc:UiLabel Source='Deschide imprimantele locale'}">
                     <StackPanel Orientation="Horizontal">
                         <Image x:Name="SidebarIcon" Source="Assets/PrintControlSidebar.png" Width="34" Height="34"
                                Margin="0,0,10,0" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="PrintControl" Foreground="White" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
-                </StackPanel>
+                </Button>
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Background="#203650" CornerRadius="8" Padding="11,10">
                         <StackPanel>

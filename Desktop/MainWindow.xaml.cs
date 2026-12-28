@@ -359,6 +359,7 @@ public partial class MainWindow : Window
         ReconnectButton.IsEnabled = false;
         MeshDirectoryButton.IsEnabled = false;
         LanguagePicker.IsEnabled = false;
+        LocalPrintersShortcut.IsEnabled = false;
         BusyIndicator.Visibility = Visibility.Visible;
         SetStatus(status);
         try { await action(); }
@@ -373,6 +374,7 @@ public partial class MainWindow : Window
             ReconnectButton.IsEnabled = true;
             MeshDirectoryButton.IsEnabled = true;
             LanguagePicker.IsEnabled = true;
+            LocalPrintersShortcut.IsEnabled = true;
             BusyIndicator.Visibility = Visibility.Collapsed;
             if (_nativeSettingsRefreshPending)
             {
@@ -792,24 +794,28 @@ public partial class MainWindow : Window
 
         var printer = row.Printer;
         var labelColor = (Brush)FindResource("Ink");
+        var valueColor = (Brush)FindResource("PrinterDetailValue");
+        var stateColor = new SolidColorBrush((Color)ColorConverter.ConvertFromString(row.StateColor));
         AddLine("Calculator", row.Machine);
         AddLine(row.Users is { Count: > 1 } ? "Utilizatori conectați" : "Utilizator conectat", row.UserLabel);
         if (row.SavedAt is { } readAt) AddLine("Ultima citire", readAt.LocalDateTime.ToString("g"));
         AddLine(null, row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue);
-        AddLine("Stare", row.RegistrationOnly ? row.DisplayStatus : UiText.Get(printer.DisplayStatus));
+        AddLine("Stare", row.RegistrationOnly ? row.DisplayStatus : UiText.Get(printer.DisplayStatus), stateColor);
         AddLine("Driver", printer.Driver);
         AddLine("Port", printer.Port);
         if (printer.Default) AddLine(null, UiText.Get("Imprimantă implicită"));
         if (printer.Shared) AddLine(null, UiText.Get("Partajată"));
         AddLine("Locație", printer.Location);
 
-        void AddLine(string? label, string? value)
+        void AddLine(string? label, string? value, Brush? foreground = null)
         {
             if (string.IsNullOrWhiteSpace(value)) return;
             if (details.Count > 0) details.Add(new LineBreak());
             if (label is not null)
                 details.Add(new Run(UiText.Get(label)) { FontWeight = FontWeights.SemiBold, Foreground = labelColor });
-            details.Add(new Run(label is null ? value : "  " + value));
+            var result = new Run(label is null ? value : "  " + value);
+            if (foreground is not null || label is not null) result.Foreground = foreground ?? valueColor;
+            details.Add(result);
         }
     }
 
@@ -1866,6 +1872,15 @@ public partial class MainWindow : Window
             : UiText.Get("Actualizează inventarul calculatorului selectat");
         ReconnectButton.Visibility = _target.Portal is null ? Visibility.Collapsed : Visibility.Visible;
         NavInstall.IsEnabled = NavDiagnostic.IsEnabled = NavCleanup.IsEnabled = _target.Target is not null;
+    }
+
+    private async void LocalPrintersShortcutClick(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        TargetSearch.Clear();
+        SearchBox.Clear();
+        ShowPage(0);
+        await SwitchAsync(_local);
     }
 
     private async void ConnectLocalClick(object sender, RoutedEventArgs e) { ShowPage(0); await SwitchAsync(_local); }

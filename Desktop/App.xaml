@@ -9,6 +9,7 @@
         <SolidColorBrush x:Key="StatusProgress" Color="#1A5786"/>
         <SolidColorBrush x:Key="StatusSuccess" Color="#176B52"/>
         <SolidColorBrush x:Key="StatusError" Color="#99322B"/>
+        <SolidColorBrush x:Key="PrinterDetailValue" Color="#365B7D"/>
         <DataTemplate x:Key="ButtonLabel">
             <TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
         </DataTemplate>

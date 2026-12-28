@@ -47,27 +47,35 @@ public sealed record Printer(string Name, string Driver, string Port, string Sta
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(OptionalPrinterShareConverter))]
     public string? ShareName { get; init; }
-    public string DisplayStatus => Offline ? "Deconectată" : Status switch
+    public string DisplayStatus
     {
-        var state when state.Split(',').Any(flag => flag.Trim() == "Offline") => "Deconectată",
-        var state when state.Split(',').Any(flag => flag.Trim() == "Paused") => "În pauză",
-        "Normal" or "Idle" or "Ready" => "Gata",
-        "Offline" or "NotAvailable" or "ServerUnknown" => "Deconectată",
-        "Error" => "Eroare",
-        "Printing" or "Busy" or "Processing" => "În lucru",
-        "PaperOut" => "Fără hârtie",
-        "PaperJam" => "Blocaj hârtie",
-        "DoorOpen" => "Capac deschis",
-        "TonerLow" => "Toner scăzut",
-        "NoToner" => "Fără toner",
-        "Unknown" or "" => "Necunoscută",
-        _ => Status
-    };
+        get
+        {
+            var flags = Status.Split(',', StringSplitOptions.TrimEntries);
+            if (Offline || flags.Any(flag => flag is "Offline" or "NotAvailable" or "ServerUnknown")) return "Deconectată";
+            if (flags.Contains("PaperJam")) return "Blocaj hârtie";
+            if (flags.Contains("PaperOut")) return "Fără hârtie";
+            if (flags.Contains("DoorOpen")) return "Capac deschis";
+            if (flags.Contains("NoToner")) return "Fără toner";
+            if (flags.Any(flag => flag is "Error" or "UserIntervention" or "OutOfMemory" or "PaperProblem")) return "Eroare";
+            if (flags.Contains("Paused")) return "În pauză";
+            if (flags.Contains("TonerLow")) return "Toner scăzut";
+            if (flags.Any(flag => flag is "Printing" or "Busy" or "Processing")) return "În lucru";
+            return Status switch
+            {
+                "Normal" or "Idle" or "Ready" => "Gata",
+                "Unknown" or "" => "Necunoscută",
+                _ => Status
+            };
+        }
+    }
     public string StateColor => DisplayStatus switch
     {
-        "Gata" or "În lucru" => "#14785C",
-        "Deconectată" or "Necunoscută" => "#66758C",
-        _ => "#A64920"
+        "Gata" => "#14785C",
+        "Deconectată" or "Eroare" or "Blocaj hârtie" or "Fără hârtie" or "Capac deschis" or "Fără toner" => "#A73730",
+        "În lucru" => "#1A5786",
+        "În pauză" or "Toner scăzut" => "#A64920",
+        _ => "#66758C"
     };
     public string JobLabel => JobCount?.ToString() ?? "—";
 }
