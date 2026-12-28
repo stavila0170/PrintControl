@@ -21,10 +21,16 @@
                             <TextBlock x:Name="ActiveMode" Foreground="#B4C5D8" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Border>
+                    <TextBlock x:Name="LanguageLabel" Text="{loc:UiLabel Source='Limba aplicației'}"
+                               Foreground="White" FontWeight="SemiBold" Margin="2,16,0,5"/>
+                    <ComboBox x:Name="LanguagePicker" AutomationProperties.LabeledBy="{Binding ElementName=LanguageLabel}"
+                              MinHeight="36" Padding="8,4" FontWeight="SemiBold" Foreground="{StaticResource Ink}">
+                        <ComboBoxItem x:Name="RomanianLanguage" Content="Română"/>
+                        <ComboBoxItem x:Name="EnglishLanguage" Content="English"/>
+                    </ComboBox>
+                    <TextBlock x:Name="LanguageNotice" Text="{loc:UiLabel Source='Limba se va schimba la următoarea pornire.'}"
+                               Foreground="#C3D5E7" TextWrapping="Wrap" Margin="2,5,0,0" Visibility="Collapsed"/>
                     <TextBlock x:Name="AppVersion" Foreground="#9BAFC7" FontSize="11" Margin="2,9,0,0"/>
-                    <Button x:Name="LanguageButton" Click="ChangeLanguage" HorizontalAlignment="Left"
-                            Margin="0,8,0,0" Padding="8,4" MinHeight="28" Foreground="White"
-                            Background="#203650" BorderBrush="#314C69"/>
                 </StackPanel>
                 <StackPanel>
                     <Button x:Name="NavInventory" Style="{StaticResource Nav}" Click="Navigate" Uid="0">

@@ -624,5 +624,11 @@
   "Portalul sau proxy-ul acestuia nu a putut stabili conexiunea WebSocket.": "The portal or its proxy could not establish the WebSocket connection.",
   "Portalul a redirecționat conectarea. Verifică adresa fișei și metoda de autentificare.": "The portal redirected sign-in. Check the device URL and sign-in method.",
   "Nu s-a putut deschide conexiunea WebSocket securizată către portal.": "Could not open a secure WebSocket connection to the portal.",
-  "Portalul a întrerupt conexiunea înainte de confirmarea autentificării.": "The portal closed the connection before confirming authentication."
+  "Portalul a întrerupt conexiunea înainte de confirmarea autentificării.": "The portal closed the connection before confirming authentication.",
+  "Limba aplicației": "App language",
+  "Limba se va schimba la următoarea pornire.": "The language will change the next time you open PrintControl.",
+  "Schimbă limba": "Change language",
+  "Limba se schimbă după repornire. Vrei să repornești PrintControl acum?": "The language changes after a restart. Restart PrintControl now?",
+  "Preferința de limbă nu a putut fi salvată.": "The language preference could not be saved.",
+  "PrintControl nu a putut reporni. Limba se va schimba la următoarea pornire.": "PrintControl could not restart. The language will change the next time you open it."
 }

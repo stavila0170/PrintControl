@@ -20,6 +20,10 @@ public static class UiText
 
     public static bool IsEnglish { get; private set; }
 
+    internal static bool IsLanguageOverride(string argument) =>
+        string.Equals(argument, "--english", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(argument, "--romanian", StringComparison.OrdinalIgnoreCase);
+
     internal static void LoadPreference(string[] args)
     {
         IsEnglish = false;

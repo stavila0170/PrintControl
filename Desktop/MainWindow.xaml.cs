@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         };
         SourceInitialized += (_, _) => ((HwndSource?)PresentationSource.FromVisual(this))?.AddHook(UsbDeviceChange);
         AppVersion.Text = UiText.Format($"Versiunea {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}");
-        LanguageButton.Content = UiText.IsEnglish ? "Română" : "English";
+        InitializeLanguagePicker();
         _profileView = new ListCollectionView(_profiles) { Filter = TargetMatchesSearch };
         TargetPicker.ItemsSource = _profileView;
         Closed += (_, _) =>
@@ -357,6 +357,7 @@ public partial class MainWindow : Window
         RefreshButton.IsEnabled = false;
         ReconnectButton.IsEnabled = false;
         MeshDirectoryButton.IsEnabled = false;
+        LanguagePicker.IsEnabled = false;
         BusyIndicator.Visibility = Visibility.Visible;
         SetStatus(status);
         try { await action(); }
@@ -370,6 +371,7 @@ public partial class MainWindow : Window
             RefreshButton.IsEnabled = true;
             ReconnectButton.IsEnabled = true;
             MeshDirectoryButton.IsEnabled = true;
+            LanguagePicker.IsEnabled = true;
             BusyIndicator.Visibility = Visibility.Collapsed;
             if (_nativeSettingsRefreshPending)
             {
