@@ -2,7 +2,7 @@
 
 ## Aplicația portabilă
 
-Descarcă [PrintControl.exe](https://is.gd/printcontrol_x64) și pornește-l pe Windows x64. Dacă ai arhiva operatorului, extrage-o și pornește `Operator\PrintControl.exe`. Executabilul include runtime-ul .NET Desktop 8 și poate fi pornit offline.
+Descarcă [PrintControl.exe din GitHub Releases](https://github.com/stavila0170/PrintControl/releases/latest/download/PrintControl.exe) și pornește-l pe Windows x64. Dacă ai arhiva operatorului, extrage-o și pornește `Operator\PrintControl.exe`. Executabilul include runtime-ul .NET Desktop 8 și poate fi pornit offline. Amprenta SHA-256 a executabilului apare în notele versiunii de pe GitHub.
 
 ## Adăugarea unei imprimante
 
