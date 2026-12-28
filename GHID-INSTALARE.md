@@ -8,9 +8,9 @@ Descarcă [PrintControl.exe din GitHub Releases](https://github.com/stavila0170/
 
 1. În **Instalare**, alege calculatorul pe care vrei să instalezi imprimanta.
 2. Pentru USB, conectează imprimanta și folosește **Detectează USB**. Verifică modelul și portul raportate de Windows înainte de instalare.
-3. Pentru rețea, folosește **Găsește imprimante în rețea** ori introdu adresa IP/DNS și protocolul acceptat de imprimantă. Opțiunile disponibile pot varia în funcție de tipul conexiunii.
+3. Pentru rețea, folosește **Găsește imprimante în rețea** sau alege **TCP/IP · Detectează automat sau configurează manual**. Introdu doar IP-ul ori numele DNS și lasă portul TCP gol pentru detectarea de pe calculatorul destinatar. PrintControl verifică porturile RAW deja configurate și TCP 9100. Dacă lași și modelul gol, poate instala o imprimantă IPP compatibilă sau reutiliza un driver RAW compatibil identificat. Pentru RAW cu un model necunoscut, alege driverul. Pentru un port RAW particular pe care Windows încă nu îl are configurat, poți introduce numărul manual.
 4. Lasă sursa pe **Automat** pentru un driver instalat, Windows Update sau un pachet verificat pentru model. Dacă potrivirea lipsește, selectează un pachet INF sau ZIP de la producător și alege modelul afișat.
-5. Revino la **Imprimante**, selectează coada nouă și trimite o pagină de test.
+5. Revino la **Imprimante**, selectează coada nouă și trimite o pagină de test. Pe **Acest PC**, comanda este transmisă prin funcția nativă de imprimare Windows. Poți verifica lucrarea în coadă.
 
 Pentru imprimante partajate, alege **Imprimantă partajată de un calculator**, apoi indică gazda. Dacă gazda publică o singură coadă, PrintControl o selectează automat. Calculatorul destinatar trebuie să poată accesa partajarea prin rețea.
 

@@ -386,7 +386,7 @@
                             <TextBox x:Name="NewPrinter" AutomationProperties.Name="{loc:UiLabel Source='Numele cozii în Windows'}" ToolTip="{loc:UiLabel Source='Dacă lași câmpul gol, se folosește numele modelului.'}"/>
                             <TextBlock Text="{loc:UiLabel Source='Tipul portului'}" Style="{StaticResource FieldLabel}"/>
                             <ComboBox x:Name="PortMode" SelectedIndex="0" SelectionChanged="InstallModeChanged">
-                                <ComboBoxItem Content="{loc:UiLabel Source='Port existent, inclusiv USB'}"/><ComboBoxItem Content="{loc:UiLabel Source='Port TCP/IP RAW nou'}"/>
+                                <ComboBoxItem Content="{loc:UiLabel Source='Port existent, inclusiv USB'}"/><ComboBoxItem Content="{loc:UiLabel Source='TCP/IP · Detectează automat sau configurează manual'}"/>
                             </ComboBox>
                             <DockPanel x:Name="ExistingPortFields" Margin="0,7,0,0">
                                 <Button x:Name="DetectUsb" DockPanel.Dock="Right" Content="{loc:UiLabel Source='Detectează USB'}" Click="DetectUsbClick" Margin="7,0,0,0"/>
@@ -395,9 +395,12 @@
                             <ComboBox x:Name="UsbPrinterPicker" DisplayMemberPath="Label" AutomationProperties.Name="{loc:UiLabel Source='Imprimante USB detectate'}"
                                       Visibility="Collapsed" Margin="0,7,0,0" SelectionChanged="UsbPrinterChanged"/>
                             <Grid x:Name="TcpFields" Margin="0,7,0,0" Visibility="Collapsed">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="142"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <StackPanel Margin="0,0,8,0"><TextBlock Text="{loc:UiLabel Source='Adresă IP sau DNS'}" Style="{StaticResource Caption}"/><TextBox x:Name="TcpAddress" AutomationProperties.Name="{loc:UiLabel Source='Adresă IP sau DNS'}"/></StackPanel>
-                                <StackPanel Grid.Column="1"><TextBlock Text="{loc:UiLabel Source='Port TCP'}" Style="{StaticResource Caption}"/><TextBox x:Name="TcpNumber" Text="9100" AutomationProperties.Name="{loc:UiLabel Source='Port TCP'}"/></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="{loc:UiLabel Source='Port TCP (opțional)'}" Style="{StaticResource Caption}"/><TextBox x:Name="TcpNumber" AutomationProperties.Name="{loc:UiLabel Source='Port TCP (opțional)'}"/></StackPanel>
+                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,5,0,0" Style="{StaticResource Caption}"
+                                           Text="{loc:UiLabel Source='Lasă portul gol pentru detectare. Dacă imprimanta acceptă IPP, poți lăsa și modelul gol.'}"/>
                             </Grid>
                             <Button Content="{loc:UiLabel Source='Instalează imprimanta'}" Style="{StaticResource Primary}" Click="InstallClick" HorizontalAlignment="Left" Margin="0,17,0,0"/>
                             <TextBlock x:Name="InstallResult" Style="{StaticResource Caption}" Margin="0,8,0,0"/>

@@ -294,6 +294,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
             deadline.CancelAfter(request.Op switch
             {
                 "inventory" => TimeSpan.FromSeconds(45),
+                NetworkPrinting.Probe => TimeSpan.FromSeconds(35),
                 WindowsTarget.DiscoverUsb => TimeSpan.FromSeconds(25),
                 SharedPrinting.DiagnoseConnection => TimeSpan.FromSeconds(50),
                 SharedPrinting.ResolveDriverPackage or SharedPrinting.CheckDriverPackage => TimeSpan.FromSeconds(25),
@@ -319,6 +320,11 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
                 if (request.Op == SharedPrinting.Connect) request = request with { All = true };
                 if (source is not null || !SharedPrinting.Valid(request)) return Reply.Fail("Cerere de imprimare partajată invalidă.");
                 return await MeshCommandChannel.SharedPrintingAsync(_socket, _device.NodeId, _machine, request, deadline.Token);
+            }
+            if (NetworkPrinting.IsOperation(request.Op))
+            {
+                if (source is not null || !NetworkPrinting.Valid(request)) return Reply.Fail("Cerere de instalare prin IP invalidă.");
+                return await MeshCommandChannel.NetworkPrinterAsync(_socket, _device.NodeId, _machine, request, deadline.Token);
             }
             var command = TerminalBridge.Command(_machine, request, source);
             var result = await MeshCommandChannel.PrintAsync(_socket, _device.NodeId, _kitFolder, command, deadline.Token);
@@ -411,6 +417,7 @@ public static class MeshCommandChannel
     private const int MaxCommand = 65_535;
     private static readonly Lazy<string> PrinterWorkerSource = new(() => CompressedPowerShell(WindowsTarget.Worker));
     private static readonly Lazy<string> SharedPrinterSource = new(() => CompressedPowerShell(SharedPrinting.Script));
+    private static readonly Lazy<string> NetworkPrinterSource = new(() => CompressedPowerShell(NetworkPrinting.Script));
     private static readonly Lazy<string> DriverTransferBlockSource = new(() => CompressedPowerShell(
         WindowsTarget.Resource("RunDriverTransferBlocks.ps1").Replace("# PRINTCONTROL_DRIVER_TRANSFER",
             WindowsTarget.Resource("DriverTransferStorage.ps1"), StringComparison.Ordinal)));
@@ -573,6 +580,10 @@ public static class MeshCommandChannel
     internal static Task<Reply> RunPrintWorkerAsync(WebSocket socket, string nodeId, string? machine,
         object request, CancellationToken token) =>
         RunPrinterScriptAsync(socket, nodeId, machine, request, PrinterWorkerSource.Value, token);
+
+    internal static Task<Reply> NetworkPrinterAsync(WebSocket socket, string nodeId, string? machine,
+        PrintRequest request, CancellationToken token) =>
+        RunPrinterScriptAsync(socket, nodeId, machine, request, NetworkPrinterSource.Value, token);
 
     private static async Task<Reply> RunPrinterScriptAsync(WebSocket socket, string nodeId, string? machine,
         object request, string source, CancellationToken token, string? driverChunk = null,

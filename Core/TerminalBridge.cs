@@ -75,7 +75,7 @@ public static class TerminalBridge
         if (command.Machine is not null && !string.Equals(command.Machine, machine, StringComparison.OrdinalIgnoreCase))
             return Wrap(Reply.Fail($"Comanda este destinată calculatorului {command.Machine}. Terminalul curent este pe {machine}."));
 
-        if (command.Request.Op is "inventory" or "diagnostic" or "jobs" or "preview" or "driverStatus" or InspectPackage)
+        if (command.Request.Op is "inventory" or "diagnostic" or "jobs" or "preview" or "driverStatus" or InspectPackage or NetworkPrinting.Probe)
             return Wrap(await ExecuteRequestAsync());
 
         Directory.CreateDirectory(receipts);

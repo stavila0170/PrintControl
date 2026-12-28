@@ -116,7 +116,7 @@ public static class Protocol
     public static bool ValidId(string? id) => id is not null && Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,48}\z");
     public static bool ValidSecret(string? secret) => secret is not null && Regex.IsMatch(secret, @"\A[a-fA-F0-9]{64}\z");
     public static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-    public static bool Valid(PrintRequest request) =>
+    public static bool Valid(PrintRequest request) => NetworkPrinting.IsOperation(request.Op) ? NetworkPrinting.Valid(request) :
         request.Op is not null && Operations.Contains(request.Op) && request.OriginalModel is null && request.ShareName is null && !request.RestartSpooler &&
         (request.Package is null || (request.Op == "install" && request.Package.Length <= 44_739_244)) &&
         (request.Name?.Length ?? 0) <= 512 && (request.Driver?.Length ?? 0) <= 512 &&
@@ -237,7 +237,7 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
         if (shared ? !SharedPrinting.Valid(request) : !localPreparation && !Protocol.Valid(request))
             return Reply.Fail("Cerere invalidă.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(request.Op == DiscoverUsb ? TimeSpan.FromSeconds(25) :
+        timeout.CancelAfter(request.Op is DiscoverUsb or NetworkPrinting.Probe ? TimeSpan.FromSeconds(35) :
             TimeSpan.FromMinutes(request.Op == "installCanonSetup" ? 20 :
                 localZip is not null ? 10 : request.AutoDriver || localPreparation ? 6.5 : 3.5));
         var start = new ProcessStartInfo
@@ -255,7 +255,8 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
             var stderr = process.StandardError.ReadToEndAsync();
             var call = new
             {
-                Script = shared && request.Op != SharedPrinting.PrepareDriver ? SharedPrinting.Script : Worker,
+                Script = NetworkPrinting.IsOperation(request.Op) ? NetworkPrinting.Script :
+                    shared && request.Op != SharedPrinting.PrepareDriver ? SharedPrinting.Script : Worker,
                 Payload = JsonSerializer.Serialize(request, Protocol.Json),
                 LocalZip = localZip,
                 remote?.HostName, remote?.Port, remote?.Kerberos, remote?.User, remote?.Password

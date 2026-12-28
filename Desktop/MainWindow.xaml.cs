@@ -817,6 +817,13 @@ public partial class MainWindow : Window
         {
             var row = PrinterGrid.SelectedItem as PrinterRow;
             var inSession = CanManageSharedPrinterSession(row);
+            if (op == "test" && _target == _local && !inSession)
+            {
+                var printer = SelectedPrinter();
+                await RunPrintUiAsync("/k", printer.Name);
+                SetStatus(UiText.Get("Comanda pentru pagina de test a fost transmisă către Windows. Verifică lucrările din coadă."));
+                return;
+            }
             var request = inSession ? SharedSessionRequest(row!, op switch
             {
                 "test" => SharedPrinting.SessionTest,
@@ -1289,9 +1296,19 @@ public partial class MainWindow : Window
             {
                 ShowInstallResult("");
                 if (_target == _demo) throw new InvalidOperationException(UiText.Get("Selectează o destinație reală pentru instalare."));
+                var usesTcpAddress = PortMode.SelectedIndex == 1;
+                var address = usesTcpAddress ? NetworkPrinting.NormalizeAddress(TcpAddress.Text.Trim()) : null;
+                if (usesTcpAddress && address is null)
+                    throw new InvalidOperationException(UiText.Get("Introdu adresa IP sau numele DNS al imprimantei."));
+                var tcpText = TcpNumber.Text.Trim();
+                var detectPort = usesTcpAddress && tcpText.Length == 0;
+                var number = 9100;
+                if (usesTcpAddress && !detectPort && (!int.TryParse(tcpText, out number) || number is < 1 or > 65535))
+                    throw new InvalidOperationException(UiText.Get("Indică adresa imprimantei și un port TCP între 1 și 65535."));
                 var automatic = SourceMode.SelectedIndex == 0;
                 var (driver, inf) = automatic ? (NewDriver.Text.Trim(), null) : await SelectPackageDriverAsync();
                 var existingPort = ExistingPort.Text.Trim();
+                var port = usesTcpAddress ? null : existingPort;
                 var usbPort = PortMode.SelectedIndex == 0 &&
                     (existingPort.Length == 0 || Regex.IsMatch(existingPort, @"\AUSB[0-9]+\z", RegexOptions.IgnoreCase));
                 var usbDevice = UsbPrinterPicker.SelectedItem as UsbPrinter;
@@ -1308,8 +1325,33 @@ public partial class MainWindow : Window
                     SetStatus(details, error: usb.Status == "SetupRequired");
                     return;
                 }
+                if (detectPort)
+                {
+                    SetStatus(UiText.Format($"Se detectează imprimanta de la {address}…"));
+                    var detected = await RequestAsync<NetworkPrinterProbe>(
+                        new(NetworkPrinting.Probe, Address: address, AutoDriver: automatic && driver.Length == 0));
+                    if (driver.Length == 0 && string.IsNullOrWhiteSpace(detected.Driver) && detected.IppPath is { } ippPath)
+                    {
+                        await InstallDetectedIppAsync(address!, ippPath, detected.Model);
+                        return;
+                    }
+                    if (detected.RawPort is not int rawPort)
+                        throw new InvalidOperationException(UiText.Get(detected.MultipleRawPorts
+                            ? "Au răspuns mai multe porturi RAW configurate. Alege un port existent sau introdu numărul portului."
+                            : driver.Length != 0 ? "Imprimanta nu răspunde pe un port RAW detectabil. Verifică portul sau, pentru IPP, lasă modelul gol."
+                            : "Nu am detectat un serviciu de imprimare compatibil. Verifică adresa sau introdu manual portul RAW."));
+                    if (driver.Length == 0 && string.IsNullOrWhiteSpace(detected.Driver))
+                        throw new InvalidOperationException(UiText.Format($"Portul RAW {rawPort} răspunde. Alege modelul imprimantei sau un driver disponibil."));
+                    if (driver.Length == 0) driver = detected.Driver!;
+                    number = rawPort;
+                    if (!string.IsNullOrWhiteSpace(detected.ExistingPort))
+                    {
+                        port = detected.ExistingPort;
+                        address = null;
+                    }
+                }
                 if (driver.Length == 0) throw new InvalidOperationException(UiText.Get("Alege un driver instalat sau indică modelul imprimantei."));
-                if (_target == _local && Regex.IsMatch(Regex.Replace(driver, @"[\s_/-]+", ""),
+                if (!detectPort && _target == _local && Regex.IsMatch(Regex.Replace(driver, @"[\s_/-]+", ""),
                     @"\A(?:(?:Canon)?(?:iSENSYS|imageCLASS)?LBP6030[BW]?|CanonLBP603060406018L)\z", RegexOptions.IgnoreCase))
                 {
                     if (!automatic && _driverArchive is null)
@@ -1340,18 +1382,13 @@ public partial class MainWindow : Window
                     await InstallWithCanonSetupAsync(driver, archive);
                     return;
                 }
-                var address = PortMode.SelectedIndex == 1 ? TcpAddress.Text.Trim() : null;
-                var port = PortMode.SelectedIndex == 0 ? ExistingPort.Text.Trim() : null;
-                var number = 9100;
                 if (port is not null && port.Length == 0) throw new InvalidOperationException(UiText.Get("Alege un port de pe destinație."));
-                if (address is not null && (address.Length == 0 || !int.TryParse(TcpNumber.Text, out number) || number is < 1 or > 65535))
-                    throw new InvalidOperationException(UiText.Get("Indică adresa imprimantei și un port TCP între 1 și 65535."));
                 if (automatic && _originalDriverSetup is { } prepared && driver.Equals(prepared.Driver, StringComparison.OrdinalIgnoreCase))
                 {
                     var monitor = _inventory?.Ports.FirstOrDefault(item => item.Name.Equals(port, StringComparison.OrdinalIgnoreCase))?.Monitor;
                     var matchingPort = monitor == "WSD Port" && prepared.PortTypes.Contains("WSD") ||
                         monitor == "EpsonNet Print Port" && prepared.PortTypes.Contains("EpsonNet") ||
-                        (address is not null || monitor == "Standard TCP/IP Port") && prepared.PortTypes.Contains("TCP/IP");
+                        (usesTcpAddress || monitor == "Standard TCP/IP Port") && prepared.PortTypes.Contains("TCP/IP");
                     if (!matchingPort || string.Equals(port, prepared.PreviousPort, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(
                         UiText.Format($"Alege portul compatibil al imprimantei ({string.Join(" sau ", prepared.PortTypes)})."));
                 }
@@ -1399,6 +1436,26 @@ public partial class MainWindow : Window
             }
         });
     }
+
+    private async Task InstallDetectedIppAsync(string address, string path, string? model)
+    {
+        var name = NewPrinter.Text.Trim();
+        if (name.Length == 0)
+        {
+            var detectedName = Regex.Replace(model ?? "", @"[\\/,:*?""<>|\x00-\x1F]", "-").Trim(' ', '-');
+            name = detectedName.Length == 0 ? $"IPP {address.Replace(':', '-')}" : detectedName;
+        }
+        SetStatus(UiText.Get("Se instalează imprimanta prin IPP…"));
+        var installed = await RequestAsync<InstalledNetworkPrinter>(new(NetworkPrinting.InstallIpp, name, Port: path, Address: address));
+        ShowInstallResult(UiText.Format($"Imprimanta «{installed.Name}» a fost instalată prin IPP. Driver: {installed.Driver}."));
+        _originalDriverSetup = null;
+        await RefreshAfterChangeAsync();
+        SetStatus(InstallResult.Text);
+    }
+
+    private sealed record NetworkPrinterProbe(int? RawPort, string? ExistingPort, string? Driver, string? IppPath,
+        string? Model, bool MultipleRawPorts);
+    private sealed record InstalledNetworkPrinter(string Name, string Driver, string Port);
 
     private async Task InstallWithCanonSetupAsync(string model, DriverPackage.Archive? archive = null, string? reason = null)
     {

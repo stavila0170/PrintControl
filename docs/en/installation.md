@@ -10,9 +10,9 @@ Download [PrintControl.exe](https://github.com/stavila0170/PrintControl/releases
 
 1. Open **Install** and select the destination computer.
 2. For USB, connect the printer and use **Detect USB**. Check the model and port that Windows reports before installing.
-3. For a network printer, use **Find network printers** or enter the IP address or DNS name and the protocol the printer supports. Available options depend on how the computer is connected.
+3. For a network printer, use **Find network printers** or choose **TCP/IP · Detect automatically or configure manually**. Enter the IP address or DNS name and leave the TCP port blank to detect it from the destination computer. PrintControl checks existing RAW ports and TCP 9100. If you also leave the model blank, PrintControl can install a compatible IPP printer or reuse an identified RAW driver. Choose a driver for a RAW printer whose model cannot be identified. Enter the port number to use a custom RAW port that Windows has not already configured.
 4. Use the automatic driver source to check installed drivers, Windows Update, and supported manufacturer packages. If no match is available, choose a manufacturer INF or ZIP and select the model from the package.
-5. Return to **Printers**, select the new queue, and print a test page.
+5. Return to **Printers**, select the new queue, and print a test page. On **This PC**, PrintControl uses the native Windows print command. You can check the job in the queue.
 
 For a shared printer, enter the hostname of the computer that shares the queue. PrintControl selects the queue automatically if the host shares only one. Windows on the destination computer needs network access to that share.
 
