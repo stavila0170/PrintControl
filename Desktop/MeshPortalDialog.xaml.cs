@@ -91,6 +91,7 @@ public partial class MeshPortalDialog : Window
         PortalHelp.Text = UiText.Get("Introdu adresa portalului și autentifică-te pentru a actualiza lista de calculatoare.");
         StationOptions.Visibility = ReadInventory.Visibility = Visibility.Collapsed;
         ReadInventory.IsDefault = false;
+        ReadStations.Style = (Style)FindResource("Primary");
         ReadStations.IsDefault = true;
     }
 
