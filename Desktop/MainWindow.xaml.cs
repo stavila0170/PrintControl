@@ -6,8 +6,10 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -775,23 +777,40 @@ public partial class MainWindow : Window
         if (registered && !canActivate && row!.Profile.Portal is not null)
             OpenPrinterTarget.Visibility = Visibility.Visible;
         SelectedName.Text = item?.Name ?? UiText.Get("Alege o imprimantă");
-        var sessionLabel = row?.Users switch
-        {
-            null => UiText.Get("Utilizator conectat  Necunoscut"),
-            (_, 0) => UiText.Get("Niciun utilizator conectat"),
-            (var names, 1) => UiText.Format($"Utilizator conectat  {names}"),
-            (var names, _) => UiText.Format($"Utilizatori conectați  {names}")
-        };
-        SelectedInfo.Text = row is null || item is null ? "" : string.Join(Environment.NewLine,
-            new[] { row.Machine, sessionLabel, row.SavedAt is { } readAt ? UiText.Format($"Ultima citire  {readAt.LocalDateTime:g}") : "",
-                 row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue ?? "",
-                 row.RegistrationOnly ? row.DisplayStatus : UiText.Get(item.DisplayStatus),
-                 item.Driver.Length == 0 ? "" : $"Driver  {item.Driver}", item.Port.Length == 0 ? "" : $"Port  {item.Port}", item.Default ? UiText.Get("Imprimantă implicită") : "",
-                 item.Shared ? UiText.Get("Partajată") : "", item.Location ?? "" }.Where(value => value.Length > 0));
+        RenderPrinterInfo(row);
         var shareAddress = row is null ? null : SharedPrinterAddressFor(row);
         PrinterShareAddress.Text = shareAddress ?? "";
         PrinterShareAddress.ToolTip = shareAddress;
         PrinterShareAddress.Visibility = shareAddress is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RenderPrinterInfo(PrinterRow? row)
+    {
+        var details = SelectedInfo.Inlines;
+        details.Clear();
+        if (row is null) return;
+
+        var printer = row.Printer;
+        var labelColor = (Brush)FindResource("Ink");
+        AddLine("Calculator", row.Machine);
+        AddLine(row.Users is { Count: > 1 } ? "Utilizatori conectați" : "Utilizator conectat", row.UserLabel);
+        if (row.SavedAt is { } readAt) AddLine("Ultima citire", readAt.LocalDateTime.ToString("g"));
+        AddLine(null, row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue);
+        AddLine("Stare", row.RegistrationOnly ? row.DisplayStatus : UiText.Get(printer.DisplayStatus));
+        AddLine("Driver", printer.Driver);
+        AddLine("Port", printer.Port);
+        if (printer.Default) AddLine(null, UiText.Get("Imprimantă implicită"));
+        if (printer.Shared) AddLine(null, UiText.Get("Partajată"));
+        AddLine("Locație", printer.Location);
+
+        void AddLine(string? label, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            if (details.Count > 0) details.Add(new LineBreak());
+            if (label is not null)
+                details.Add(new Run(UiText.Get(label)) { FontWeight = FontWeights.SemiBold, Foreground = labelColor });
+            details.Add(new Run(label is null ? value : "  " + value));
+        }
     }
 
     private Printer SelectedPrinter() => PrinterGrid.SelectedItem is PrinterRow row &&

@@ -495,6 +495,8 @@
   "Ultima citire": "Last refresh",
   "URL releu": "Relay URL",
   "Utilizator conectat": "Signed-in user",
+  "Utilizatori conectați": "Signed-in users",
+  "Locație": "Location",
   "Utilizatori conectați  {0}": "Signed-in users  {0}",
   "Utilizatorul a fost reținut. Portalul a cerut autentificare în doi pași.": "The username was saved. The portal requires two-factor authentication.",
   "Verificarea accesului de pe {0} s-a încheiat.": "The access check from {0} completed.",

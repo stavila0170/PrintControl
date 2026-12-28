@@ -228,7 +228,7 @@
                                     <TextBlock Text="{loc:UiLabel Source='Imprimantă selectată'}" Style="{StaticResource Caption}"/>
                                     <TextBlock x:Name="SelectedName" Text="{loc:UiLabel Source='Alege o imprimantă'}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,5"/>
                                     <StackPanel Margin="0,0,0,13">
-                                        <TextBlock x:Name="SelectedInfo" Style="{StaticResource Caption}"/>
+                                        <TextBlock x:Name="SelectedInfo" Style="{StaticResource Caption}" LineHeight="17"/>
                                         <TextBox x:Name="PrinterShareAddress" IsReadOnly="True" Visibility="Collapsed"
                                                  AutomationProperties.Name="{loc:UiLabel Source='Adresa imprimantei partajate'}" TextWrapping="Wrap"
                                                  FontSize="12" Foreground="{StaticResource Muted}" Background="Transparent"
