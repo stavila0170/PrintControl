@@ -17,6 +17,8 @@ If the portal uses your organization's browser sign-in, open **Install kit throu
 
 For `PC-AUTH-CREDENTIALS`, **Update Mesh sign-in details** takes you back to the connection form and keeps the archive link. For direct installation, use credentials MeshCentral accepts for apps or the username and password of a portal-issued login token when available. [MeshCentral documentation](https://docs.meshcentral.com/meshctrl/)
 
+During direct installation, the window stays open while PrintControl waits for the result. If it times out, check the kit status on the selected computer before retrying.
+
 ## Connect a shared queue
 
 Select the host and share the printer from its details pane. On the destination computer, open **Install**, choose the shared-printer option, and enter the host. If the connection appears as registered, try activating it for the signed-in user. The access check can help identify the step that fails. MeshCentral provides the management connection. Windows still needs direct network access to the printer share.

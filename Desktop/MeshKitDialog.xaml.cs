@@ -18,6 +18,7 @@ public partial class MeshKitDialog : Window
     private Uri? _stationTerminal;
     private readonly CancellationTokenSource _lifetime = new();
     private Func<string, IProgress<string>, CancellationToken, Task>? _remoteInstall;
+    private bool _installing;
 
     internal bool SelectStationRequested { get; private set; }
     internal bool EditCredentialsRequested { get; private set; }
@@ -52,8 +53,18 @@ public partial class MeshKitDialog : Window
             Result.Text = UiText.Get("Windows nu a putut încărca linkul salvat.");
         }
         RememberLink.Unchecked += (_, _) => ForgetLink();
-        Closing += (_, _) => SaveRememberedLink();
+        Closing += OnClosing;
         Closed += (_, _) => _lifetime.Cancel();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_installing)
+        {
+            e.Cancel = true;
+            return;
+        }
+        SaveRememberedLink();
     }
 
     internal void ForStation(MeshDevice device, string? name)
@@ -171,8 +182,10 @@ public partial class MeshKitDialog : Window
 
     private void SetInstalling(bool installing)
     {
+        _installing = installing;
         InstallDirect.IsEnabled = ArchiveLink.IsEnabled = RememberLink.IsEnabled =
-            CopyCommand.IsEnabled = SaveScript.IsEnabled = !installing;
+            CopyCommand.IsEnabled = SaveScript.IsEnabled = CloseButton.IsEnabled = !installing;
+        CloseButton.ToolTip = installing ? UiText.Get("Așteaptă rezultatul instalării pentru a închide fereastra.") : null;
     }
 
     private void EditMeshAccessClick(object sender, RoutedEventArgs e)

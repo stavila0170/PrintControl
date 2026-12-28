@@ -245,6 +245,7 @@
   "Instalare imprimantă": "Install printer",
   "Instalare kit prin Mesh": "Install kit through Mesh",
   "Instalarea directă folosește PowerShell prin Run Commands, cu drepturile agentului Mesh.": "Direct installation runs PowerShell through Run Commands with the Mesh agent's permissions.",
+  "Așteaptă rezultatul instalării pentru a închide fereastra.": "Wait for the installation result before closing this window.",
   "Instalator Canon": "Canon installer",
   "Instalează imprimanta": "Install printer",
   "Instalează kitul pe stația aleasă…": "Install kit on selected computer…",
