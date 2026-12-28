@@ -47,7 +47,7 @@ public partial class MeshKitDialog : Window
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidDataException)
         {
-            Result.Text = "Windows nu a putut încărca linkul salvat.";
+            Result.Text = UiText.Get("Windows nu a putut încărca linkul salvat.");
         }
         RememberLink.Unchecked += (_, _) => ForgetLink();
         Closing += (_, _) => SaveRememberedLink();
@@ -62,9 +62,9 @@ public partial class MeshKitDialog : Window
         if (device.Endpoint.Query.Length > 0) query += "&" + device.Endpoint.Query[1..];
         _stationTerminal = new UriBuilder(PortalProfile.LinkFor(device)) { Query = query }.Uri;
         var label = name ?? $"{device.Endpoint.Host} · {Uri.UnescapeDataString(node)[..8]}…";
-        StationInfo.Text = $"Stație selectată: {label}";
+        StationInfo.Text = UiText.Format($"Stație selectată: {label}");
         StationInfo.Visibility = Visibility.Visible;
-        CopyCommand.Content = "Copiază și deschide Terminalul";
+        CopyCommand.Content = UiText.Get("Copiază și deschide Terminalul");
     }
 
     private string SaveRememberedLink()
@@ -83,7 +83,7 @@ public partial class MeshKitDialog : Window
         catch (InvalidDataException) { return ""; }
         catch (Exception ex) when (ex is Win32Exception or ArgumentException)
         {
-            return " Windows nu a putut reține linkul.";
+            return UiText.Get(" Windows nu a putut reține linkul.");
         }
     }
 
@@ -93,9 +93,9 @@ public partial class MeshKitDialog : Window
         {
             WindowsCredentialStore.Delete(_credentialTarget);
             _savedLink = null;
-            Result.Text = "Linkul salvat a fost șters.";
+            Result.Text = UiText.Get("Linkul salvat a fost șters.");
         }
-        catch (Win32Exception) { Result.Text = "Windows nu a putut șterge linkul salvat."; }
+        catch (Win32Exception) { Result.Text = UiText.Get("Windows nu a putut șterge linkul salvat."); }
     }
 
     internal void AllowRemoteInstall(Func<string, IProgress<string>, CancellationToken, Task> install)
@@ -104,12 +104,12 @@ public partial class MeshKitDialog : Window
         InstallDirect.Visibility = Visibility.Visible;
         InstallDirect.IsDefault = true;
         CopyCommand.IsDefault = false;
-        InstallInstructions.Text = "Instalarea directă folosește PowerShell prin Run Commands, cu drepturile agentului Mesh.";
+        InstallInstructions.Text = UiText.Get("Instalarea directă folosește PowerShell prin Run Commands, cu drepturile agentului Mesh.");
     }
 
     internal void OfferStationSelection()
     {
-        InstallDirect.Content = "Alege stația pentru instalare";
+        InstallDirect.Content = UiText.Get("Alege stația pentru instalare");
         InstallDirect.Visibility = Visibility.Visible;
     }
 
@@ -125,7 +125,7 @@ public partial class MeshKitDialog : Window
         }
         var link = ArchiveLink.Text.Trim();
         try { _ = DriverPackage.DriveDownloadUri(link); }
-        catch (InvalidDataException ex) { Result.Text = ex.Message; return; }
+        catch (InvalidDataException ex) { Result.Text = UiText.Get(ex.Message); return; }
         SetInstalling(true);
         var saveNote = SaveRememberedLink();
         var progress = new Progress<string>(status =>
@@ -134,19 +134,19 @@ public partial class MeshKitDialog : Window
         });
         try
         {
-            Result.Text = "Se pregătește instalarea prin Mesh…";
+            Result.Text = UiText.Get("Se pregătește instalarea prin Mesh…");
             await _remoteInstall(link, progress, _lifetime.Token);
             if (!_lifetime.IsCancellationRequested)
             {
                 Installed = true;
-                Result.Text = "Stația a confirmat instalarea kitului." + saveNote;
+                Result.Text = UiText.Get("Stația a confirmat instalarea kitului.") + saveNote;
             }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or
                                      IOException or Win32Exception or JsonException)
         {
-            if (!_lifetime.IsCancellationRequested) Result.Text = ex.Message + saveNote;
+            if (!_lifetime.IsCancellationRequested) Result.Text = UiText.Get(ex.Message) + saveNote;
         }
         finally
         {
@@ -165,19 +165,19 @@ public partial class MeshKitDialog : Window
         try
         {
             Clipboard.SetText(CommandFor(ArchiveLink.Text));
-            Result.Text = "Comanda a fost copiată." + SaveRememberedLink();
+            Result.Text = UiText.Get("Comanda a fost copiată.") + SaveRememberedLink();
             if (_stationTerminal is not null)
             {
                 try
                 {
                     Process.Start(new ProcessStartInfo(_stationTerminal.AbsoluteUri) { UseShellExecute = true });
-                    Result.Text += " Lipește comanda în Terminalul PowerShell deschis în portal.";
+                    Result.Text += UiText.Get(" Lipește comanda în Terminalul PowerShell deschis în portal.");
                 }
                 catch (Win32Exception) { Result.Text += " Browserul nu a putut fi deschis."; }
             }
         }
-        catch (InvalidDataException ex) { Result.Text = ex.Message; }
-        catch (ExternalException) { Result.Text = "Clipboard-ul este ocupat. Poți salva scriptul ca fișier."; }
+        catch (InvalidDataException ex) { Result.Text = UiText.Get(ex.Message); }
+        catch (ExternalException) { Result.Text = UiText.Get("Clipboard-ul este ocupat. Poți salva scriptul ca fișier."); }
     }
 
     private void SaveScriptClick(object sender, RoutedEventArgs e)
@@ -188,8 +188,8 @@ public partial class MeshKitDialog : Window
             var dialog = new SaveFileDialog { FileName = "Instaleaza-PrintControl-prin-Mesh.ps1", Filter = "PowerShell (*.ps1)|*.ps1" };
             if (dialog.ShowDialog(this) != true) return;
             File.WriteAllText(dialog.FileName, script);
-            Result.Text = "Scriptul a fost salvat." + SaveRememberedLink();
+            Result.Text = UiText.Get("Scriptul a fost salvat.") + SaveRememberedLink();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Result.Text = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Result.Text = UiText.Get(ex.Message); }
     }
 }

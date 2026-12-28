@@ -14,7 +14,7 @@ public partial class TerminalExchange : Window
     {
         _command = command;
         InitializeComponent();
-        Destination.Text = command.Machine is null ? "Conectare prin terminal" : $"Comandă pentru {command.Machine}";
+        Destination.Text = command.Machine is null ? UiText.Get("Conectare prin terminal") : UiText.Format($"Comandă pentru {command.Machine}");
         CommandText.Text = TerminalBridge.CommandPrefix + TerminalBridge.EncodeCommand(command);
         if (quickClipboard)
         {
@@ -42,15 +42,15 @@ public partial class TerminalExchange : Window
         try
         {
             Clipboard.SetText(CommandText.Text);
-            Message.Text = _clipboardTimer is null ? "Comanda a fost copiată."
-                : "Comanda a fost copiată. Lipește-o în terminal, apoi copiază blocul de răspuns.";
+            Message.Text = _clipboardTimer is null ? UiText.Get("Comanda a fost copiată.")
+                : UiText.Get("Comanda a fost copiată. Lipește-o în terminal, apoi copiază blocul de răspuns.");
             ResponseText.Focus();
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
             CommandText.Focus();
             CommandText.SelectAll();
-            Message.Text = "Copiază cu Ctrl+C textul selectat.";
+            Message.Text = UiText.Get("Copiază cu Ctrl+C textul selectat.");
         }
     }
 
@@ -78,7 +78,7 @@ public partial class TerminalExchange : Window
         catch (Exception exception) when (exception is InvalidDataException or FormatException or System.Text.Json.JsonException or IOException)
         {
             if (automatic) return;
-            Message.Text = exception.Message;
+            Message.Text = UiText.Get(exception.Message);
             ResponseText.Focus();
         }
     }

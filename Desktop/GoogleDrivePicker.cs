@@ -34,15 +34,15 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
         public static DesktopClient Read(string path)
         {
             using var file = File.OpenRead(path);
-            if (file.Length > 64 * 1024) throw new InvalidDataException("Fișierul JSON OAuth este prea mare.");
+            if (file.Length > 64 * 1024) throw new InvalidDataException(UiText.Get("Fișierul JSON OAuth este prea mare."));
             using var json = JsonDocument.Parse(file);
             if (json.RootElement.ValueKind != JsonValueKind.Object ||
                 !json.RootElement.TryGetProperty("installed", out var installed) || installed.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Alege fișierul JSON al unui client OAuth Google de tip Desktop app.");
+                throw new InvalidDataException(UiText.Get("Alege fișierul JSON al unui client OAuth Google de tip Desktop app."));
             var id = ReadString(installed, "client_id");
             var secret = ReadString(installed, "client_secret");
             if (id is null || id.Length > 256 || !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]+\.apps\.googleusercontent\.com\z") || secret is { Length: > 512 })
-                throw new InvalidDataException("Fișierul JSON nu conține o configurație validă pentru un client desktop Google.");
+                throw new InvalidDataException(UiText.Get("Fișierul JSON nu conține o configurație validă pentru un client desktop Google."));
             return new(id, secret);
         }
     }
@@ -59,19 +59,19 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
             var endpoint = "https://www.googleapis.com/drive/v3/files/" + Uri.EscapeDataString(id);
 
             using var metadata = await DriveGetAsync(endpoint + "?supportsAllDrives=true&fields=name,size,capabilities(canDownload)",
-                accessToken, "la verificarea fișierului", deadline.Token);
+                accessToken, UiText.Get("la verificarea fișierului"), deadline.Token);
             using var info = await ReadJsonAsync(metadata, deadline.Token);
             var file = info.RootElement;
             var name = ReadString(file, "name");
             if (name is null || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Selectează un fișier ZIP care conține INF-ul și fișierele driverului.");
+                throw new InvalidDataException(UiText.Get("Selectează un fișier ZIP care conține INF-ul și fișierele driverului."));
             if (file.TryGetProperty("capabilities", out var capabilities) &&
                 capabilities.TryGetProperty("canDownload", out var canDownload) && canDownload.ValueKind == JsonValueKind.False)
-                throw new InvalidOperationException("Contul ales nu are permisiunea de a descărca acest fișier din Drive. [PC-DRIVE-DOWNLOAD]");
+                throw new InvalidOperationException(UiText.Get("Contul ales nu are permisiunea de a descărca acest fișier din Drive. [PC-DRIVE-DOWNLOAD]"));
             if (long.TryParse(ReadString(file, "size"), out var size)) DriverPackage.CheckSize(size, localInstall);
 
             onDownload();
-            using var media = await DriveGetAsync(endpoint + "?supportsAllDrives=true&alt=media", accessToken, "la descărcarea ZIP-ului", deadline.Token);
+            using var media = await DriveGetAsync(endpoint + "?supportsAllDrives=true&alt=media", accessToken, UiText.Get("la descărcarea ZIP-ului"), deadline.Token);
             DriverPackage.CheckSize(media.Content.Headers.ContentLength, localInstall);
             await using var content = await media.Content.ReadAsStreamAsync(deadline.Token);
             return (name, await DriverPackage.ReadZipAsync(content, localInstall, deadline.Token));
@@ -79,11 +79,11 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested &&
             (deadline.IsCancellationRequested || ex.InnerException is TimeoutException))
         {
-            throw new TimeoutException("Timpul pentru selecția sau descărcarea din Google Drive a expirat.");
+            throw new TimeoutException(UiText.Get("Timpul pentru selecția sau descărcarea din Google Drive a expirat."));
         }
         catch (HttpRequestException)
         {
-            throw new InvalidOperationException("Conexiunea la serviciile Google a eșuat. Verifică accesul la internet de pe calculatorul tău.");
+            throw new InvalidOperationException(UiText.Get("Conexiunea la serviciile Google a eșuat. Verifică accesul la internet de pe calculatorul tău."));
         }
     }
 
@@ -116,11 +116,11 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
                 using var connection = await listener.AcceptTcpClientAsync(token);
                 var result = await ReadCallbackAsync(connection, redirect, state, token);
                 if (result is null) continue;
-                if (result["error"] == "access_denied") throw new OperationCanceledException("Selecția din Google Drive a fost anulată.");
-                if (result["error"] is not null) throw new InvalidOperationException("Google a refuzat autorizarea. Verifică aplicația OAuth și permisiunile contului.");
+                if (result["error"] == "access_denied") throw new OperationCanceledException(UiText.Get("Selecția din Google Drive a fost anulată."));
+                if (result["error"] is not null) throw new InvalidOperationException(UiText.Get("Google a refuzat autorizarea. Verifică aplicația OAuth și permisiunile contului."));
                 if (result.GetValues("code") is not [var code] || string.IsNullOrWhiteSpace(code) ||
                     result.GetValues("picked_file_ids") is not [var id] || !Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{1,200}\z"))
-                    throw new InvalidOperationException("Google Picker nu a returnat un fișier. Alege un pachet ZIP din folderul privat.");
+                    throw new InvalidOperationException(UiText.Get("Google Picker nu a returnat un fișier. Alege un pachet ZIP din folderul privat."));
                 return (code, id, redirect, verifier);
             }
         }
@@ -178,12 +178,12 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
         if (!string.IsNullOrEmpty(client.Secret)) values["client_secret"] = client.Secret;
         using var form = new FormUrlEncodedContent(values);
         using var response = await http.PostAsync("https://oauth2.googleapis.com/token", form, token);
-        if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Google nu a validat codul OAuth. Verifică fișierul JSON al clientului Desktop app și reîncearcă.");
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException(UiText.Get("Google nu a validat codul OAuth. Verifică fișierul JSON al clientului Desktop app și reîncearcă."));
         using var json = await ReadJsonAsync(response, token);
         var data = json.RootElement;
         var accessToken = ReadString(data, "access_token");
         if (string.IsNullOrWhiteSpace(accessToken) || ReadString(data, "scope") != Scope)
-            throw new InvalidOperationException("Google nu a acordat accesul așteptat la fișierul selectat.");
+            throw new InvalidOperationException(UiText.Get("Google nu a acordat accesul așteptat la fișierul selectat."));
         return accessToken;
     }
 
@@ -198,13 +198,13 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
             var diagnosis = await ReadDriveErrorAsync(response, token);
             var (code, hint) = diagnosis ?? (response.StatusCode switch
             {
-                HttpStatusCode.Unauthorized => ("PC-DRIVE-401", "Alege din nou ZIP-ul și autorizează accesul în Google Picker."),
-                HttpStatusCode.Forbidden => ("PC-DRIVE-403", "Google nu a furnizat un motiv specific. Verifică dacă Google Drive API este activ în proiectul OAuth și dacă poți descărca ZIP-ul cu același cont."),
-                HttpStatusCode.NotFound => ("PC-DRIVE-404", "Verifică dacă ai ales fișierul original și dacă acest cont îl poate accesa în Drive."),
-                HttpStatusCode.TooManyRequests => ("PC-DRIVE-LIMIT", "Google a limitat temporar numărul de cereri. Încearcă din nou peste câteva minute."),
-                _ => ($"PC-DRIVE-{(int)response.StatusCode}", "Încearcă din nou alegerea fișierului din Google Picker.")
+                HttpStatusCode.Unauthorized => ("PC-DRIVE-401", UiText.Get("Alege din nou ZIP-ul și autorizează accesul în Google Picker.")),
+                HttpStatusCode.Forbidden => ("PC-DRIVE-403", UiText.Get("Google nu a furnizat un motiv specific. Verifică dacă Google Drive API este activ în proiectul OAuth și dacă poți descărca ZIP-ul cu același cont.")),
+                HttpStatusCode.NotFound => ("PC-DRIVE-404", UiText.Get("Verifică dacă ai ales fișierul original și dacă acest cont îl poate accesa în Drive.")),
+                HttpStatusCode.TooManyRequests => ("PC-DRIVE-LIMIT", UiText.Get("Google a limitat temporar numărul de cereri. Încearcă din nou peste câteva minute.")),
+                _ => ($"PC-DRIVE-{(int)response.StatusCode}", UiText.Get("Încearcă din nou alegerea fișierului din Google Picker."))
             });
-            throw new InvalidOperationException($"Google Drive a răspuns cu HTTP {(int)response.StatusCode} {stage}. {hint} [{code}]");
+            throw new InvalidOperationException(UiText.Format($"Google Drive a răspuns cu HTTP {(int)response.StatusCode} {stage}. {hint} [{code}]"));
         }
     }
 
@@ -230,14 +230,14 @@ internal sealed class GoogleDrivePicker(HttpClient http, Action<Uri> openBrowser
                     if (entry.ValueKind != JsonValueKind.Object) continue;
                     (string Code, string Hint)? diagnosis = ReadString(entry, "reason") switch
                     {
-                        "SERVICE_DISABLED" or "accessNotConfigured" => ("PC-DRIVE-API", "Verifică dacă Google Drive API este activ în același proiect Google Cloud care a emis JSON-ul OAuth."),
-                        "appNotAuthorizedToFile" => ("PC-DRIVE-APP", "Accesul de la Google Picker nu acoperă acest fișier. Alege ZIP-ul original și confirmă selecția cu același cont."),
-                        "insufficientFilePermissions" => ("PC-DRIVE-ACCESS", "Contul nu are drepturile cerute pentru acest ZIP. Verifică dacă îl poți descărca din Drive cu același cont."),
-                        "fileNotDownloadable" or "download_restricted_for_revision" => ("PC-DRIVE-DOWNLOAD", "Drive nu permite descărcarea acestui element. Verifică dacă este ZIP-ul original și dacă ai drept de descărcare."),
-                        "domainPolicy" or "SECURITY_POLICY_VIOLATED" => ("PC-DRIVE-POLICY", "Politica organizației restricționează accesul aplicației. Administratorul Google Workspace poate verifica dacă accesul este permis."),
-                        "ACCESS_TOKEN_SCOPE_INSUFFICIENT" or "insufficientPermissions" => ("PC-DRIVE-SCOPE", "Permisiunea OAuth nu este suficientă. Reia selecția din Google Picker și confirmă accesul la ZIP."),
-                        "rateLimitExceeded" or "userRateLimitExceeded" => ("PC-DRIVE-LIMIT", "Google a limitat temporar numărul de cereri. Încearcă din nou peste câteva minute."),
-                        "dailyLimitExceeded" => ("PC-DRIVE-QUOTA", "Proiectul Google Cloud a atins limita zilnică pentru Drive API."),
+                        "SERVICE_DISABLED" or "accessNotConfigured" => ("PC-DRIVE-API", UiText.Get("Verifică dacă Google Drive API este activ în același proiect Google Cloud care a emis JSON-ul OAuth.")),
+                        "appNotAuthorizedToFile" => ("PC-DRIVE-APP", UiText.Get("Accesul de la Google Picker nu acoperă acest fișier. Alege ZIP-ul original și confirmă selecția cu același cont.")),
+                        "insufficientFilePermissions" => ("PC-DRIVE-ACCESS", UiText.Get("Contul nu are drepturile cerute pentru acest ZIP. Verifică dacă îl poți descărca din Drive cu același cont.")),
+                        "fileNotDownloadable" or "download_restricted_for_revision" => ("PC-DRIVE-DOWNLOAD", UiText.Get("Drive nu permite descărcarea acestui element. Verifică dacă este ZIP-ul original și dacă ai drept de descărcare.")),
+                        "domainPolicy" or "SECURITY_POLICY_VIOLATED" => ("PC-DRIVE-POLICY", UiText.Get("Politica organizației restricționează accesul aplicației. Administratorul Google Workspace poate verifica dacă accesul este permis.")),
+                        "ACCESS_TOKEN_SCOPE_INSUFFICIENT" or "insufficientPermissions" => ("PC-DRIVE-SCOPE", UiText.Get("Permisiunea OAuth nu este suficientă. Reia selecția din Google Picker și confirmă accesul la ZIP.")),
+                        "rateLimitExceeded" or "userRateLimitExceeded" => ("PC-DRIVE-LIMIT", UiText.Get("Google a limitat temporar numărul de cereri. Încearcă din nou peste câteva minute.")),
+                        "dailyLimitExceeded" => ("PC-DRIVE-QUOTA", UiText.Get("Proiectul Google Cloud a atins limita zilnică pentru Drive API.")),
                         _ => null
                     };
                     if (diagnosis.HasValue) return diagnosis;

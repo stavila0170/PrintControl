@@ -142,7 +142,7 @@ public partial class MainWindow
                 {
                     if (profile.SharedPrinterActivations.GetValueOrDefault(connection)?.Confirmed != true)
                         profile.SharedPrinterActivations[connection] = new PrinterActivationNotice(true,
-                            "Windows a reconfirmat imprimanta în sesiunea utilizatorului.", alias);
+                            UiText.Get("Windows a reconfirmat imprimanta în sesiunea utilizatorului."), alias);
                     if (!saved.TryGetValue(connection, out var previous) || previous is null && alias is not null)
                     {
                         saved[connection] = alias;
@@ -153,7 +153,7 @@ public partial class MainWindow
                     profile.SharedPrinterActivations.Remove(connection);
             }
             if (save && !SaveSharedConfirmations(profile, saved))
-                SetStatus("Windows a confirmat conexiunea. Salvarea confirmării pe acest PC a eșuat.", true);
+                SetStatus(UiText.Get("Windows a confirmat conexiunea. Salvarea confirmării pe acest PC a eșuat."), true);
             ApplyFilter();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or
@@ -177,11 +177,11 @@ public partial class MainWindow
         if (queue is null || string.IsNullOrWhiteSpace(queue.Driver)) return result.Message;
         var sourceDriver = sourceInventory?.Drivers.FirstOrDefault(driver => string.Equals(driver.Name, queue.Driver, StringComparison.OrdinalIgnoreCase));
         var environment = string.IsNullOrWhiteSpace(sourceDriver?.Environment) ? "" : $" ({sourceDriver.Environment})";
-        var detail = $" Gazda raportează driverul «{queue.Driver}»{environment}.";
+        var detail = UiText.Format($" Gazda raportează driverul «{queue.Driver}»{environment}.");
         if (_inventories.TryGetValue(destination, out var local) &&
             !local.Warnings.Any(warning => warning.StartsWith("Inventar drivere:", StringComparison.Ordinal)) &&
             !local.Drivers.Any(driver => string.Equals(driver.Name, queue.Driver, StringComparison.OrdinalIgnoreCase)))
-            detail += $" Driverul exact nu apare în inventarul de pe {local.Machine}.";
+            detail += UiText.Format($" Driverul exact nu apare în inventarul de pe {local.Machine}.");
         return result.Message + detail;
     }
 
@@ -194,7 +194,7 @@ public partial class MainWindow
         var connection = row.Printer.Name;
         var restartSpooler = target is WindowsTarget && RestartSpoolerBeforeActivation.IsChecked == true;
         RestartSpoolerBeforeActivation.IsChecked = false;
-        await RunAsync($"Se activează imprimanta pe {row.Machine}…", async () =>
+        await RunAsync(UiText.Format($"Se activează imprimanta pe {row.Machine}…"), async () =>
         {
             SharedPrinterActivationResult result;
             string? driverMessage = null;
@@ -206,7 +206,7 @@ public partial class MainWindow
                     var parts = connection[2..].Split('\\');
                     (exactQueue, driverMessage) = await PrepareExactSharedDriverAsync(mesh, parts[0], parts[1]);
                 }
-                SetStatus($"Se conectează imprimanta în sesiunea utilizatorului de pe {row.Machine}…");
+                SetStatus(UiText.Format($"Se conectează imprimanta în sesiunea utilizatorului de pe {row.Machine}…"));
                 result = (await target.SendAsync(new PrintRequest(SharedPrinting.Activate, Name: exactQueue?.Name, Address: connection)
                     { RestartSpooler = restartSpooler, DriverPackage = exactQueue?.DriverPackage }, _windowLifetime.Token))
                     .Read<SharedPrinterActivationResult>();
@@ -224,7 +224,7 @@ public partial class MainWindow
             profile.SharedPrinterActivations[connection] = new PrinterActivationNotice(confirmed, message, exactQueue?.Name);
             var stored = !confirmed || RememberSharedConfirmation(profile, connection, exactQueue?.Name);
             ApplyFilter();
-            SetStatus(stored ? message : $"{message} Salvarea confirmării pe acest PC a eșuat.", !confirmed || !stored);
+            SetStatus(stored ? message : UiText.Format($"{message} Salvarea confirmării pe acest PC a eșuat."), !confirmed || !stored);
         });
     }
 
@@ -234,11 +234,11 @@ public partial class MainWindow
             row.Profile.Target is not { } destination) return;
         var profile = row.Profile;
         var alias = KnownSharedQueue(profile, connection);
-        if (!Confirm($"Elimini conexiunea {connection} de pe {row.Machine} pentru toți utilizatorii? " +
-                     "Imprimanta de pe gazdă și driverul disponibil pe PC se păstrează.", "Elimină imprimanta partajată")) return;
+        if (!Confirm(UiText.Format($"Elimini conexiunea {connection} de pe {row.Machine} pentru toți utilizatorii? ") +
+                     UiText.Get("Imprimanta de pe gazdă și driverul disponibil pe PC se păstrează."), UiText.Get("Elimină imprimanta partajată"))) return;
         if (_target != profile || profile.Target != destination) return;
 
-        await RunAsync($"Se elimină conexiunea de pe {row.Machine}…", async () =>
+        await RunAsync(UiText.Format($"Se elimină conexiunea de pe {row.Machine}…"), async () =>
         {
             var result = (await destination.SendAsync(new PrintRequest(SharedPrinting.RemoveConnection,
                 Name: alias, Address: connection), _windowLifetime.Token)).Read<SharedPrinterRemovalResult>();
@@ -268,7 +268,7 @@ public partial class MainWindow
     {
         var source = FindSharedPrinterHost(host);
         if (source?.Portal is null && source?.Target is not MeshCentralTarget)
-            return (null, $"Gazda {host} nu este identificată în lista Mesh. Se încearcă activarea cu driverul disponibil pe destinatar.");
+            return (null, UiText.Format($"Gazda {host} nu este identificată în lista Mesh. Se încearcă activarea cu driverul disponibil pe destinatar."));
 
         ITarget? opened = null;
         try
@@ -281,21 +281,21 @@ public partial class MainWindow
             }
             if ((opened ?? source.Target) is not MeshCentralTarget { IsConnected: true } meshSource ||
                 meshSource.SameNodeAs(destination))
-                throw new InvalidOperationException($"Deschide o conexiune Mesh cu gazda {host} pentru a verifica pachetul exact.");
+                throw new InvalidOperationException(UiText.Format($"Deschide o conexiune Mesh cu gazda {host} pentru a verifica pachetul exact."));
 
-            SetStatus($"Se verifică pachetul driverului pentru «{shareName}» de pe {host}…");
+            SetStatus(UiText.Format($"Se verifică pachetul driverului pentru «{shareName}» de pe {host}…"));
             var queue = await ResolveSharedQueueAsync(meshSource, host, shareName, includePackage: true);
             if (queue.DriverPackage is not { IsValid: true } package ||
                 !string.Equals(package.Driver, queue.DriverName, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Gazda {host} nu a confirmat amprenta pachetului de driver.");
+                throw new InvalidOperationException(UiText.Format($"Gazda {host} nu a confirmat amprenta pachetului de driver."));
 
             var preparation = (await destination.SendAsync(new PrintRequest(SharedPrinting.CheckDriverPackage)
                 { DriverPackage = package }, _windowLifetime.Token)).Read<SharedDriverCheck>();
             var version = package.Version is { Length: > 0 } number ? $" {number}" : "";
             if (preparation.Matches)
-                return (queue, $"Pachetul driverului «{package.Driver}»{version} corespunde pachetului de pe {host}.");
+                return (queue, UiText.Format($"Pachetul driverului «{package.Driver}»{version} corespunde pachetului de pe {host}."));
             if (package.CatalogSha256 is null)
-                throw new InvalidOperationException($"Pachetul driverului «{package.Driver}» de pe {host} nu are un catalog care să poată fi verificat pentru transfer.");
+                throw new InvalidOperationException(UiText.Format($"Pachetul driverului «{package.Driver}» de pe {host} nu are un catalog care să poată fi verificat pentru transfer."));
             return (queue, await CopySharedDriverAsync(meshSource, destination, shareName, package.Driver, package));
         }
         finally { (opened as IDisposable)?.Dispose(); }
@@ -307,7 +307,7 @@ public partial class MainWindow
             row.Profile.Target is not { } target) return;
 
         var connection = row.Printer.Name;
-        await RunAsync($"Se verifică accesul la imprimanta partajată de pe {row.Machine}…", async () =>
+        await RunAsync(UiText.Format($"Se verifică accesul la imprimanta partajată de pe {row.Machine}…"), async () =>
         {
             var parts = connection[2..].Split('\\');
             var host = CheckSharedPrinterHostAsync(parts[0], parts[1]);
@@ -315,27 +315,27 @@ public partial class MainWindow
             await Task.WhenAll(host, destination);
             var result = (await destination).Read<SharedPrinterDiagnostic>();
             var source = await host;
-            var lines = new List<string> { $"De pe {result.Machine} către {result.Connection}", "" };
-            lines.AddRange(result.Lines);
+            var lines = new List<string> { UiText.Format($"De pe {result.Machine} către {result.Connection}"), "" };
+            lines.AddRange(result.Lines.Select(UiText.Get));
             lines.Add("");
             if (source.Queue is { DriverName: { } driver } queue)
             {
-                var spooler = queue.Spooler switch { "Running" => "pornit", "Stopped" => "oprit", _ => "stare neconfirmată" };
-                lines.Add($"Gazda {parts[0]} a confirmat partajarea. Spooler {spooler}.");
-                lines.Add($"Driverul cerut de partajare: {driver}.");
+                var spooler = queue.Spooler switch { "Running" => UiText.Get("pornit"), "Stopped" => UiText.Get("oprit"), _ => UiText.Get("stare neconfirmată") };
+                lines.Add(UiText.Format($"Gazda {parts[0]} a confirmat partajarea. Spooler {spooler}."));
+                lines.Add(UiText.Format($"Driverul cerut de partajare: {driver}."));
                 lines.Add(result.InstalledDrivers switch
                 {
-                    null => $"Windows nu a confirmat lista driverelor de pe {result.Machine}.",
+                    null => UiText.Format($"Windows nu a confirmat lista driverelor de pe {result.Machine}."),
                     var installed when installed.Contains(driver, StringComparer.OrdinalIgnoreCase) =>
-                        $"Driverul exact este înregistrat pe {result.Machine}.",
-                    _ => $"Driverul exact lipsește din lista de pe {result.Machine}."
+                        UiText.Format($"Driverul exact este înregistrat pe {result.Machine}."),
+                    _ => UiText.Format($"Driverul exact lipsește din lista de pe {result.Machine}.")
                 });
             }
-            else lines.Add($"Verificarea separată a gazdei {parts[0]}: {source.Error}");
+            else lines.Add(UiText.Format($"Verificarea separată a gazdei {parts[0]}: {source.Error}"));
 
             var report = string.Join(Environment.NewLine, lines);
-            SetStatus($"Verificarea accesului de pe {result.Machine} s-a încheiat.");
-            MessageBox.Show(this, report, "Acces la imprimanta partajată", MessageBoxButton.OK, MessageBoxImage.Information);
+            SetStatus(UiText.Format($"Verificarea accesului de pe {result.Machine} s-a încheiat."));
+            MessageBox.Show(this, report, UiText.Get("Acces la imprimanta partajată"), MessageBoxButton.OK, MessageBoxImage.Information);
         });
     }
 
@@ -352,7 +352,7 @@ public partial class MainWindow
                 catch (Exception) when (SupportsSharedPrinting(target) && !_windowLifetime.IsCancellationRequested) { }
                 target = opened ?? target;
             }
-            if (!SupportsSharedPrinting(target)) return (null, "conectează gazda în PrintControl pentru verificarea directă.");
+            if (!SupportsSharedPrinting(target)) return (null, UiText.Get("conectează gazda în PrintControl pentru verificarea directă."));
 
             return (await ResolveSharedQueueAsync(target!, host, shareName), null);
         }
@@ -375,7 +375,7 @@ public partial class MainWindow
             {
                 if (string.IsNullOrWhiteSpace(driverName))
                 {
-                    SetStatus($"Se citește driverul pentru «{shareName}» de pe {host}…");
+                    SetStatus(UiText.Format($"Se citește driverul pentru «{shareName}» de pe {host}…"));
                     if (source is null)
                     {
                         var shares = await ReadSharedDriverListAsync(null, destination, host, allowActiveDestination: false);
@@ -392,21 +392,21 @@ public partial class MainWindow
                             hostTarget = opened ?? hostTarget;
                         }
                         if (!SupportsSharedPrinting(hostTarget) || hostTarget == destination)
-                            throw new InvalidOperationException($"Reconectează gazda {host} prin portal.");
+                            throw new InvalidOperationException(UiText.Format($"Reconectează gazda {host} prin portal."));
                         driverName = (await ResolveSharedQueueAsync(hostTarget!, host, shareName)).DriverName;
                     }
                 }
             }
             catch (Exception ex) when (!_windowLifetime.IsCancellationRequested)
             {
-                return $"Driverul exact nu a putut fi citit de pe {host}. {ex.Message}";
+                return UiText.Format($"Driverul exact nu a putut fi citit de pe {host}. {ex.Message}");
             }
-            if (string.IsNullOrWhiteSpace(driverName)) return "Gazda nu a raportat driverul exact al cozii partajate.";
+            if (string.IsNullOrWhiteSpace(driverName)) return UiText.Get("Gazda nu a raportat driverul exact al cozii partajate.");
 
             string preparationFailure;
             try
             {
-                SetStatus($"Se verifică driverul «{driverName}» pe calculatorul destinatar…");
+                SetStatus(UiText.Format($"Se verifică driverul «{driverName}» pe calculatorul destinatar…"));
                 var preparation = await destination.SendAsync(new(SharedPrinting.PrepareDriver, Driver: driverName), _windowLifetime.Token);
                 return string.Join(" ", preparation.Read<Output>().Lines);
             }
@@ -418,20 +418,20 @@ public partial class MainWindow
             try
             {
                 if (!destination.IsConnected)
-                    throw new InvalidOperationException("Reconectează calculatorul destinatar la portal și încearcă din nou.");
+                    throw new InvalidOperationException(UiText.Get("Reconectează calculatorul destinatar la portal și încearcă din nou."));
                 if (hostTarget is not MeshCentralTarget { IsConnected: true })
                 {
                     (opened as IDisposable)?.Dispose();
                     hostTarget = opened = await OpenSharedDriverHostAsync(source?.Portal, host);
                 }
                 if (hostTarget is not MeshCentralTarget { IsConnected: true } meshSource)
-                    throw new InvalidOperationException($"Pentru a prelua driverul, conectează și gazda {host} prin Mesh.");
+                    throw new InvalidOperationException(UiText.Format($"Pentru a prelua driverul, conectează și gazda {host} prin Mesh."));
 
                 return await CopySharedDriverAsync(meshSource, destination, shareName, driverName);
             }
             catch (Exception ex) when (!_windowLifetime.IsCancellationRequested)
             {
-                return $"Driverul nu a putut fi pregătit pe destinatar. {preparationFailure} Transfer prin Mesh: {ex.Message}";
+                return UiText.Format($"Driverul nu a putut fi pregătit pe destinatar. {preparationFailure} Transfer prin Mesh: {ex.Message}");
             }
         }
         finally
@@ -478,7 +478,7 @@ public partial class MainWindow
         try { return await OpenPrinterDiscoverySessionAsync(portal, deadline.Token, retryOffline: true); }
         catch (OperationCanceledException) when (!_windowLifetime.IsCancellationRequested)
         {
-            throw new TimeoutException($"Sesiunea Mesh cu gazda {host} nu s-a deschis în 15 secunde.");
+            throw new TimeoutException(UiText.Format($"Sesiunea Mesh cu gazda {host} nu s-a deschis în 15 secunde."));
         }
     }
 
@@ -493,12 +493,12 @@ public partial class MainWindow
             var queue = reply.Read<SharedPrinter>();
             if (!string.Equals(queue.ShareName, shareName, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(queue.DriverName))
-                throw new InvalidOperationException($"Gazda nu a confirmat driverul partajării «{shareName}».");
+                throw new InvalidOperationException(UiText.Format($"Gazda nu a confirmat driverul partajării «{shareName}»."));
             return queue;
         }
         catch (Exception ex) when (deadline.IsCancellationRequested && !_windowLifetime.IsCancellationRequested)
         {
-            throw new TimeoutException($"Agentul de pe {host} nu a confirmat driverul partajării «{shareName}» în 25 de secunde.", ex);
+            throw new TimeoutException(UiText.Format($"Agentul de pe {host} nu a confirmat driverul partajării «{shareName}» în 25 de secunde."), ex);
         }
     }
 
@@ -534,7 +534,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (deadline.IsCancellationRequested && !_windowLifetime.IsCancellationRequested)
         {
-            throw new TimeoutException($"Gazda {host} nu a returnat lista imprimantelor partajate în 15 secunde.", ex);
+            throw new TimeoutException(UiText.Format($"Gazda {host} nu a returnat lista imprimantelor partajate în 15 secunde."), ex);
         }
         finally
         {
@@ -628,34 +628,34 @@ public partial class MainWindow
         var host = SharedPrinterHost.Text.Trim();
         SharedHostSuggestions.Visibility = Visibility.Collapsed;
         var choice = SharedPrinterChoices.SelectedItem as SharedPrinter;
-        await RunAsync($"Se caută imprimante partajate pentru {profile.Label}…", async () =>
+        await RunAsync(UiText.Format($"Se caută imprimante partajate pentru {profile.Label}…"), async () =>
         {
             try
             {
-                if (!SharedPrinting.ValidHost(host)) throw new ArgumentException("Introdu numele DNS sau adresa IPv4 a calculatorului gazdă.");
+                if (!SharedPrinting.ValidHost(host)) throw new ArgumentException(UiText.Get("Introdu numele DNS sau adresa IPv4 a calculatorului gazdă."));
                 var source = FindSharedPrinterHost(host);
-                if (source == profile) throw new InvalidOperationException("Alege sus calculatorul care va folosi imprimanta. Hostname-ul introdus este al gazdei.");
+                if (source == profile) throw new InvalidOperationException(UiText.Get("Alege sus calculatorul care va folosi imprimanta. Hostname-ul introdus este al gazdei."));
 
                 if (choice is null)
                 {
                     if (SharedPrinterChoices.Visibility == Visibility.Visible)
-                        throw new InvalidOperationException("Alege o imprimantă din listă, apoi apasă din nou butonul de conectare.");
+                        throw new InvalidOperationException(UiText.Get("Alege o imprimantă din listă, apoi apasă din nou butonul de conectare."));
 
                     var printers = await ReadSharedDriverListAsync(source, destination, host, allowActiveDestination: true);
                     if (printers.Length == 0)
-                        throw new InvalidOperationException($"{host} nu are imprimante partajate. Selectează gazda în PrintControl și folosește butonul Partajează imprimanta.");
+                        throw new InvalidOperationException(UiText.Format($"{host} nu are imprimante partajate. Selectează gazda în PrintControl și folosește butonul Partajează imprimanta."));
                     if (printers.Length > 1)
                     {
                         SharedPrinterChoices.ItemsSource = printers;
                         SharedPrinterChoices.Visibility = Visibility.Visible;
-                        SharedPrinterResultText.Text = $"{host} are {printers.Length} imprimante partajate. Alege una, apoi apasă din nou butonul de conectare.";
+                        SharedPrinterResultText.Text = UiText.Format($"{host} are {printers.Length} imprimante partajate. Alege una, apoi apasă din nou butonul de conectare.");
                         SetStatus(SharedPrinterResultText.Text);
                         return;
                     }
                     choice = printers[0];
                 }
 
-                if (_target != profile || profile.Target != destination) throw new InvalidOperationException("Destinația s-a schimbat. Alege din nou calculatorul care va folosi imprimanta.");
+                if (_target != profile || profile.Target != destination) throw new InvalidOperationException(UiText.Get("Destinația s-a schimbat. Alege din nou calculatorul care va folosi imprimanta."));
                 SharedPrinter? exactQueue = null;
                 string? driverMessage = null;
                 if (destination is MeshCentralTarget mesh)
@@ -664,8 +664,8 @@ public partial class MainWindow
                     if (exactQueue is null)
                         driverMessage = $"{driverMessage} {await PrepareSharedDriverAsync(mesh, host, choice.ShareName, choice.DriverName)}";
                 }
-                if (_target != profile || profile.Target != destination) throw new InvalidOperationException("Destinația s-a schimbat. Alege din nou calculatorul care va folosi imprimanta.");
-                SetStatus($"Se conectează {choice.ShareName} pe {profile.Label}…");
+                if (_target != profile || profile.Target != destination) throw new InvalidOperationException(UiText.Get("Destinația s-a schimbat. Alege din nou calculatorul care va folosi imprimanta."));
+                SetStatus(UiText.Format($"Se conectează {choice.ShareName} pe {profile.Label}…"));
                 var reply = await destination.SendAsync(new PrintRequest(SharedPrinting.Connect, Name: exactQueue?.Name, Address: host)
                     { ShareName = choice.ShareName, DriverPackage = exactQueue?.DriverPackage }, _windowLifetime.Token);
                 var result = reply.Read<SharedPrinterResult>();
@@ -678,7 +678,7 @@ public partial class MainWindow
                         profile.SharedPrinterActivations[connection] =
                             new PrinterActivationNotice(result.ActivatedCount > 0, message, exactQueue?.Name);
                         if (result.ActivatedCount > 0 && !RememberSharedConfirmation(profile, connection, exactQueue?.Name))
-                            message += " Salvarea confirmării pe acest PC a eșuat.";
+                            message += UiText.Get(" Salvarea confirmării pe acest PC a eșuat.");
                     }
                     if (_target == _local) await RefreshAfterChangeAsync();
                     else
@@ -707,7 +707,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SharedPrinterResultText.Text = ex.Message;
+                SharedPrinterResultText.Text = UiText.Get(ex.Message);
                 throw;
             }
         });
@@ -749,7 +749,7 @@ public partial class MainWindow
             shareName = dialog.ShareName;
         }
         if (_target != profile || profile.Target != target) return;
-        await RunAsync($"Se verifică partajarea pe {profile.Label}…", async () =>
+        await RunAsync(UiText.Format($"Se verifică partajarea pe {profile.Label}…"), async () =>
         {
             var reply = await target.SendAsync(new PrintRequest(SharedPrinting.Share, printer.Name)
                 { ShareName = shareName }, _windowLifetime.Token);
@@ -764,7 +764,7 @@ public partial class MainWindow
                     Printers = current.Printers.Select(queue => queue.Name == printer.Name
                         ? queue with { Shared = true, ShareName = result.ShareName } : queue).ToArray()
                 });
-            SetStatus($@"{result.Message} \\{host}\{result.ShareName}");
+            SetStatus($@"{UiText.Get(result.Message)} \\{host}\{result.ShareName}");
         });
     }
 }

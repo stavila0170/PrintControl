@@ -82,9 +82,9 @@ public partial class MeshPortalDialog : Window
         _kitState = kitState;
         _directoryOnly = directoryOnly;
         if (!directoryOnly) return;
-        Title = "Actualizează lista Mesh";
+        Title = UiText.Get("Actualizează lista Mesh");
         PortalDialogTitle.Text = Title;
-        PortalHelp.Text = "Introdu adresa portalului și autentifică-te pentru a actualiza lista de calculatoare.";
+        PortalHelp.Text = UiText.Get("Introdu adresa portalului și autentifică-te pentru a actualiza lista de calculatoare.");
         StationOptions.Visibility = ReadInventory.Visibility = Visibility.Collapsed;
         ReadInventory.IsDefault = false;
         ReadStations.IsDefault = true;
@@ -102,7 +102,7 @@ public partial class MeshPortalDialog : Window
     internal void PrepareKitInstallation(string driveLink)
     {
         _kitLink = driveLink;
-        PortalHelp.Text = "Alege stația, apoi apasă «Instalează kitul pe stația aleasă…».";
+        PortalHelp.Text = UiText.Get("Alege stația, apoi apasă «Instalează kitul pe stația aleasă…».");
     }
 
     private void PopulatePortalUser()
@@ -161,7 +161,7 @@ public partial class MeshPortalDialog : Window
         if (string.IsNullOrEmpty(password) && ReadSavedLogin(endpoint, user, otp) is { } saved)
             return saved;
         if (user.Length == 0 || string.IsNullOrEmpty(password))
-            throw new ArgumentException("Introdu datele contului tău în portal.");
+            throw new ArgumentException(UiText.Get("Introdu datele contului tău în portal."));
         return new Login(endpoint, user, password, otp);
     }
 
@@ -201,7 +201,7 @@ public partial class MeshPortalDialog : Window
             StationList.Visibility = Visibility.Collapsed;
             ImportDirectory.Visibility = Visibility.Collapsed;
             StationPicker.Visibility = _reconnectLink is null ? Visibility.Collapsed : Visibility.Visible;
-            FormError.Text = "Se citește lista calculatoarelor…";
+            FormError.Text = UiText.Get("Se citește lista calculatoarelor…");
             var lookup = await _discover(login.Endpoint, login.User, login.Password, login.Otp, _lifetime.Token);
             if (_lifetime.IsCancellationRequested) { lookup.Dispose(); return; }
             _lookup = lookup;
@@ -221,7 +221,7 @@ public partial class MeshPortalDialog : Window
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or WebSocketException or JsonException or System.IO.IOException or Win32Exception)
         {
-            if (!_lifetime.IsCancellationRequested) FormError.Text = ex.Message;
+            if (!_lifetime.IsCancellationRequested) FormError.Text = UiText.Get(ex.Message);
         }
         finally { if (!_lifetime.IsCancellationRequested) SetStationLoading(false); }
     }
@@ -264,7 +264,7 @@ public partial class MeshPortalDialog : Window
             if (dialog.Installed) KitInstalled?.Invoke(device);
             _kitLink = dialog.DriveLink;
         }
-        catch (ArgumentException ex) { FormError.Text = ex.Message; }
+        catch (ArgumentException ex) { FormError.Text = UiText.Get(ex.Message); }
     }
 
     private void StationSearchChanged(object sender, TextChangedEventArgs e) => FilterStations();
@@ -294,10 +294,10 @@ public partial class MeshPortalDialog : Window
             DeviceLink.Text = PortalProfile.AddressFor(lookup.Endpoint, keepKey: true);
             _autofilledLink = null;
         }
-        FormError.Text = matches.Length == 0 ? "Nu s-au găsit calculatoare." :
-            $"{matches.Length} din {_lookup.Stations.Count} calculatoare. Alege stația dorită.";
+        FormError.Text = matches.Length == 0 ? UiText.Get("Nu s-au găsit calculatoare.") :
+            UiText.Format($"{matches.Length} din {_lookup.Stations.Count} calculatoare. Alege stația dorită.");
         if (!_lookup.IsComplete)
-            FormError.Text += " Portalul a trimis o listă incompletă. Importul este indisponibil.";
+            FormError.Text += UiText.Get(" Portalul a trimis o listă incompletă. Importul este indisponibil.");
     }
 
     private void ImportDirectoryClick(object sender, RoutedEventArgs e) => AcceptDirectory();
@@ -306,7 +306,7 @@ public partial class MeshPortalDialog : Window
     {
         if (_lookup is not { IsComplete: true } inventory || _lookupLogin is not { } login)
         {
-            FormError.Text = "Portalul a trimis o listă incompletă. Lista din PrintControl a fost păstrată.";
+            FormError.Text = UiText.Get("Portalul a trimis o listă incompletă. Lista din PrintControl a fost păstrată.");
             return;
         }
         DirectoryResult = inventory.Stations;
@@ -336,7 +336,7 @@ public partial class MeshPortalDialog : Window
             Device = device;
             DialogResult = true;
         }
-        catch (Exception ex) when (ex is ArgumentException or JsonException or Win32Exception) { FormError.Text = ex.Message; }
+        catch (Exception ex) when (ex is ArgumentException or JsonException or Win32Exception) { FormError.Text = UiText.Get(ex.Message); }
     }
 
     private void ForgetCredentialClick(object sender, RoutedEventArgs e)
@@ -355,11 +355,11 @@ public partial class MeshPortalDialog : Window
             StationPicker.Visibility = Visibility.Collapsed;
             ForgetCredential.Visibility = Visibility.Collapsed;
             SaveCredential.IsChecked = false;
-            FormError.Text = "Datele de acces au fost șterse de pe acest PC.";
+            FormError.Text = UiText.Get("Datele de acces au fost șterse de pe acest PC.");
         }
         catch (Win32Exception)
         {
-            FormError.Text = "Windows nu a putut șterge datele de acces salvate.";
+            FormError.Text = UiText.Get("Windows nu a putut șterge datele de acces salvate.");
         }
     }
 }

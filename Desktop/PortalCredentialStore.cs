@@ -53,7 +53,7 @@ internal sealed class PortalCredentialStore(string prefix = "PrintControl/Portal
     internal void Save(string scope, PortalCredential login)
     {
         if (string.IsNullOrWhiteSpace(login.User) || string.IsNullOrEmpty(login.Password))
-            throw new ArgumentException("Introdu utilizatorul și parola portalului.");
+            throw new ArgumentException(UiText.Get("Introdu utilizatorul și parola portalului."));
         var blob = JsonSerializer.SerializeToUtf8Bytes(login);
         try { WindowsCredentialStore.Save(TargetName(scope), blob); }
         finally { CryptographicOperations.ZeroMemory(blob); }

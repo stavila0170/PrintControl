@@ -2,7 +2,7 @@ namespace PrintControl;
 
 internal sealed class DriverTransferStatus
 {
-    private MeshDriverTransferProgress _progress = new("Se pregătește transferul");
+    private MeshDriverTransferProgress _progress = new(UiText.Get("Se pregătește transferul"));
     private TimeSpan _started;
     private TimeSpan _lastConfirmation;
 
@@ -41,9 +41,9 @@ internal sealed class DriverTransferStatus
         };
         var remaining = rate > 0 ? Duration(TimeSpan.FromSeconds(Math.Ceiling((total - copied) / rate))) : "—";
         var age = (now - _lastConfirmation).TotalSeconds;
-        var confirmation = copied > 0 ? $"Ultima confirmare acum {age:0} s" : $"Se așteaptă primul bloc de {age:0} s";
+        var confirmation = copied > 0 ? UiText.Format($"Ultima confirmare acum {age:0} s") : UiText.Format($"Se așteaptă primul bloc de {age:0} s");
         return $"{stage} · {amount} ({Percent:0.#} %){Environment.NewLine}" +
-            $"Viteză medie {speed} · Rămas estimat {remaining} · {confirmation}";
+            UiText.Format($"Viteză medie {speed} · Rămas estimat {remaining} · {confirmation}");
     }
 
     private static string Duration(TimeSpan remaining) => remaining.TotalHours >= 1

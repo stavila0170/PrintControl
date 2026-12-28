@@ -1,5 +1,5 @@
-<Window x:Class="PrintControl.TerminalExchange" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Comandă prin terminal" Width="690" Height="500"
+<Window xmlns:loc="clr-namespace:PrintControl" x:Class="PrintControl.TerminalExchange" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{loc:UiLabel Source='Comandă prin terminal'}" Width="690" Height="500"
         MinWidth="560" MinHeight="440" WindowStartupLocation="CenterOwner" Background="#F4F7FA" FontFamily="Segoe UI">
     <Grid Margin="22">
         <Grid.RowDefinitions>
@@ -8,24 +8,24 @@
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,11">
             <TextBlock x:Name="Destination" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <TextBlock Text="Rulează comanda în terminalul PC-ului administrat, în folderul care conține PrintControl-Terminal.cmd."
+            <TextBlock Text="{loc:UiLabel Source='Rulează comanda în terminalul PC-ului administrat, în folderul care conține PrintControl-Terminal.cmd.'}"
                        Style="{StaticResource Caption}" Margin="0,4,0,0"/>
         </StackPanel>
         <Grid Grid.Row="1" Margin="0,0,0,13">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBox x:Name="CommandText" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="Comanda pentru terminal"
+            <TextBox x:Name="CommandText" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="{loc:UiLabel Source='Comanda pentru terminal'}"
                      TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="81" MinHeight="48"/>
-            <Button Grid.Column="1" Content="Copiază comanda" Click="CopyCommand" Margin="8,0,0,0" VerticalAlignment="Top"/>
+            <Button Grid.Column="1" Content="{loc:UiLabel Source='Copiază comanda'}" Click="CopyCommand" Margin="8,0,0,0" VerticalAlignment="Top"/>
         </Grid>
-        <TextBlock Grid.Row="2" Text="Copiază rezultatul din terminal, inclusiv liniile PRINTCONTROL-BEGIN și PRINTCONTROL-END."
+        <TextBlock Grid.Row="2" Text="{loc:UiLabel Source='Copiază rezultatul din terminal, inclusiv liniile PRINTCONTROL-BEGIN și PRINTCONTROL-END.'}"
                    Style="{StaticResource Caption}" Margin="0,0,0,5"/>
         <TextBox Grid.Row="3" x:Name="ResponseText" AcceptsReturn="True" TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas" AutomationProperties.Name="Răspuns din terminal"/>
+                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas" AutomationProperties.Name="{loc:UiLabel Source='Răspuns din terminal'}"/>
         <Grid Grid.Row="4" Margin="0,12,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <TextBlock x:Name="Message" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <Button Grid.Column="1" Content="Renunță" IsCancel="True" Margin="0,0,8,0"/>
-            <Button x:Name="ImportResult" Grid.Column="2" Content="Importă răspunsul" Style="{StaticResource Primary}" Click="ImportReply"/>
+            <Button Grid.Column="1" Content="{loc:UiLabel Source='Renunță'}" IsCancel="True" Margin="0,0,8,0"/>
+            <Button x:Name="ImportResult" Grid.Column="2" Content="{loc:UiLabel Source='Importă răspunsul'}" Style="{StaticResource Primary}" Click="ImportReply"/>
         </Grid>
     </Grid>
 </Window>

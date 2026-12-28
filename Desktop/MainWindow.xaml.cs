@@ -18,9 +18,9 @@ namespace PrintControl;
 public partial class MainWindow : Window
 {
     private const int PrivateDriveMode = 4;
-    private const string PortalReadTimeoutMessage = "Stația nu a returnat inventarul în 10 secunde. Poți încerca din nou.";
-    private readonly Profile _local = new("Acest PC", "Local", new WindowsTarget());
-    private readonly Profile _demo = new("Atelier · Demo", "Date demonstrative", new DemoTarget());
+    private static string PortalReadTimeoutMessage => UiText.Get("Stația nu a returnat inventarul în 10 secunde. Poți încerca din nou.");
+    private readonly Profile _local = new(UiText.Get("Acest PC"), "Local", new WindowsTarget());
+    private readonly Profile _demo = new(UiText.Get("Atelier · Demo"), UiText.Get("Date demonstrative"), new DemoTarget());
     private readonly PortalProfiles _portalStore;
     private readonly List<Profile> _profiles = [];
     private readonly ListCollectionView _profileView;
@@ -83,7 +83,8 @@ public partial class MainWindow : Window
             await RefreshUsbPrintersAsync(report: false);
         };
         SourceInitialized += (_, _) => ((HwndSource?)PresentationSource.FromVisual(this))?.AddHook(UsbDeviceChange);
-        AppVersion.Text = $"Versiunea {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+        AppVersion.Text = UiText.Format($"Versiunea {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}");
+        LanguageButton.Content = UiText.IsEnglish ? "Română" : "English";
         _profileView = new ListCollectionView(_profiles) { Filter = TargetMatchesSearch };
         TargetPicker.ItemsSource = _profileView;
         Closed += (_, _) =>
@@ -118,7 +119,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
-                loadWarning = "Inventarul salvat al stațiilor din portal nu a putut fi citit.";
+                loadWarning = UiText.Get("Inventarul salvat al stațiilor din portal nu a putut fi citit.");
             }
         }
         _initialized = true;
@@ -135,7 +136,7 @@ public partial class MainWindow : Window
             ApplyFilter();
             Loaded += async (_, _) =>
             {
-                await RunAsync("Se citește inventarul local…", RefreshAsync);
+                await RunAsync(UiText.Get("Se citește inventarul local…"), RefreshAsync);
                 if (loadWarning is not null) SetStatus(loadWarning, true);
                 if (_windowLifetime.IsCancellationRequested) return;
                 _meshDirectoryTimer.Start();
@@ -155,17 +156,17 @@ public partial class MainWindow : Window
     private void ShowPage(int page)
     {
         var wasInventoryPage = InventoryPage.Visibility == Visibility.Visible;
-        string[] titles = ["Imprimante", "Instalare imprimantă", "Diagnostic", "Curățare", "Conexiuni"];
+        string[] titles = [UiText.Get("Imprimante"), UiText.Get("Instalare imprimantă"), UiText.Get("Diagnostic"), UiText.Get("Curățare"), UiText.Get("Conexiuni")];
         string[] subtitles = [
-            "Starea cozilor de imprimare de pe calculatorul selectat",
-            "Configurează driverul și portul pe calculatorul selectat",
-            "Verifică serviciul, conectivitatea și evenimentele de imprimare",
-            "Verifică elementele vizate înainte de eliminare",
-            "Administrează acest PC sau adaugă o destinație la distanță"
+            UiText.Get("Starea cozilor de imprimare de pe calculatorul selectat"),
+            UiText.Get("Configurează driverul și portul pe calculatorul selectat"),
+            UiText.Get("Verifică serviciul, conectivitatea și evenimentele de imprimare"),
+            UiText.Get("Verifică elementele vizate înainte de eliminare"),
+            UiText.Get("Administrează acest PC sau adaugă o destinație la distanță")
         ];
         PageTitle.Text = titles[page];
         PageSubtitle.Text = page == 0 && AllPrinters.IsChecked == true
-            ? "Imprimante de pe acest PC și din inventarele stațiilor adăugate"
+            ? UiText.Get("Imprimante de pe acest PC și din inventarele stațiilor adăugate")
             : subtitles[page];
         for (var index = 0; index < _views.Length; index++)
         {
@@ -237,7 +238,7 @@ public partial class MainWindow : Window
                 if (profile == _target)
                 {
                     ApplyInventory(inventory);
-                    if (!persisted) SetStatus("Inventarul este disponibil în această sesiune. Salvarea listei pe acest PC a eșuat.", true);
+                    if (!persisted) SetStatus(UiText.Get("Inventarul este disponibil în această sesiune. Salvarea listei pe acest PC a eșuat."), true);
                 }
                 else ApplyFilter();
             }
@@ -246,7 +247,7 @@ public partial class MainWindow : Window
                 if (!CurrentView() || profile.Target != target) return;
                 profile.InventoryRefreshFailure = (DateTimeOffset.Now.AddSeconds(30), ex.Message);
                 ApplyFilter();
-                if (profile == _target) SetStatus($"Actualizarea automată a eșuat. {ex.Message}", true);
+                if (profile == _target) SetStatus(UiText.Format($"Actualizarea automată a eșuat. {ex.Message}"), true);
             }
         }
     }
@@ -279,14 +280,14 @@ public partial class MainWindow : Window
         var target = profile.Target;
         _readingUsb = true;
         DetectUsb.IsEnabled = false;
-        if (report) SetStatus($"Se detectează imprimantele USB pe {profile.Label}…");
+        if (report) SetStatus(UiText.Format($"Se detectează imprimantele USB pe {profile.Label}…"));
         try
         {
             var reply = await (target switch
             {
                 WindowsTarget windows => windows.DiscoverUsbPrintersAsync(_windowLifetime.Token),
                 MeshCentralTarget mesh => mesh.DiscoverUsbPrintersAsync(_windowLifetime.Token),
-                _ => Task.FromResult(Reply.Fail("Conectează calculatorul pentru detectarea USB."))
+                _ => Task.FromResult(Reply.Fail(UiText.Get("Conectează calculatorul pentru detectarea USB.")))
             });
             if (_target != profile || profile.Target != target || _windowLifetime.IsCancellationRequested) return;
             var devices = reply.Read<UsbDiscovery>().Devices;
@@ -309,10 +310,10 @@ public partial class MainWindow : Window
             FillUsbFields();
             if (report)
             {
-                if (devices.Length == 0) SetStatus($"Windows nu detectează nicio imprimantă USB pe {profile.Label}.");
-                else if (devices.Length > 1) SetStatus("Selectează imprimanta USB din listă.");
-                else if (string.IsNullOrWhiteSpace(devices[0].Port)) SetStatus($"Windows detectează {devices[0].Label}. Portul USB nu a fost raportat încă.");
-                else SetStatus($"Windows detectează {devices[0].Label}.");
+                if (devices.Length == 0) SetStatus(UiText.Format($"Windows nu detectează nicio imprimantă USB pe {profile.Label}."));
+                else if (devices.Length > 1) SetStatus(UiText.Get("Selectează imprimanta USB din listă."));
+                else if (string.IsNullOrWhiteSpace(devices[0].Port)) SetStatus(UiText.Format($"Windows detectează {devices[0].Label}. Portul USB nu a fost raportat încă."));
+                else SetStatus(UiText.Format($"Windows detectează {devices[0].Label}."));
             }
         }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
@@ -383,13 +384,13 @@ public partial class MainWindow : Window
     private void SetStatus(string message, bool error = false)
     {
         StatusText.Foreground = error ? new SolidColorBrush(Color.FromRgb(153, 50, 43)) : (Brush)FindResource("Muted");
-        StatusText.Text = message;
-        StatusText.ToolTip = message;
+        StatusText.Text = UiText.Get(message);
+        StatusText.ToolTip = StatusText.Text;
     }
 
     private async Task<T> RequestAsync<T>(PrintRequest request, CancellationToken cancellationToken = default)
     {
-        var target = _target.Target ?? throw new InvalidOperationException("Reconectează stația din portal.");
+        var target = _target.Target ?? throw new InvalidOperationException(UiText.Get("Reconectează stația din portal."));
         return (await target.SendAsync(request, cancellationToken)).Read<T>();
     }
 
@@ -411,7 +412,7 @@ public partial class MainWindow : Window
     {
         var persisted = RecordInventory(_target, inventory);
         ApplyInventory(inventory);
-        if (!persisted) SetStatus("Inventarul este disponibil în această sesiune. Salvarea listei pe acest PC a eșuat.", true);
+        if (!persisted) SetStatus(UiText.Get("Inventarul este disponibil în această sesiune. Salvarea listei pe acest PC a eșuat."), true);
     }
 
     private bool RecordInventory(Profile profile, Inventory inventory, bool automatic = false)
@@ -491,14 +492,14 @@ public partial class MainWindow : Window
                     try { login = _credentialStore.Read(group.Key); }
                     catch (Exception ex) when (ex is Win32Exception or JsonException)
                     {
-                        foreach (var entry in group) entry.Profile.PortalSyncIssue = "Datele de acces salvate nu pot fi citite din Windows.";
+                        foreach (var entry in group) entry.Profile.PortalSyncIssue = UiText.Get("Datele de acces salvate nu pot fi citite din Windows.");
                         attempted += group.Count();
                         failed += group.Count();
                         return;
                     }
                     if (login is null) return;
                     attempted += group.Count();
-                    _portalSyncStatus = "Se actualizează inventarele din portal…";
+                    _portalSyncStatus = UiText.Get("Se actualizează inventarele din portal…");
                     if (AllPrinters.IsChecked == true) ApplyFilter();
                     string? portalIssue = null;
                     foreach (var (profile, device) in group)
@@ -524,7 +525,7 @@ public partial class MainWindow : Window
                             profile.Target = target;
                             target = null;
                             profile.PortalSyncIssue = RecordInventory(profile, inventory, automatic: true)
-                                ? null : "Inventarul a fost citit. Copia locală nu a putut fi actualizată.";
+                                ? null : UiText.Get("Inventarul a fost citit. Copia locală nu a putut fi actualizată.");
                             updated++;
                             if (profile == _target)
                             {
@@ -539,9 +540,9 @@ public partial class MainWindow : Window
                             if (!PendingPortal(profile) || _changedCredentialScopes.Contains(group.Key)) continue;
                             if (target is null && ex is not ArgumentException)
                                 portalIssue = ex is InvalidOperationException && ex.Message.Contains("[PC-AUTH-2FA]", StringComparison.Ordinal)
-                                    ? "Portalul cere un cod în doi pași. Reconectează-te manual."
-                                    : "Portalul nu a deschis sesiunea cu datele de acces salvate. Reconectează manual pentru diagnostic.";
-                            profile.PortalSyncIssue = portalIssue ?? "Stația nu a returnat inventarul. Verifică stația și kitul în portal.";
+                                    ? UiText.Get("Portalul cere un cod în doi pași. Reconectează-te manual.")
+                                    : UiText.Get("Portalul nu a deschis sesiunea cu datele de acces salvate. Reconectează manual pentru diagnostic.");
+                            profile.PortalSyncIssue = portalIssue ?? UiText.Get("Stația nu a returnat inventarul. Verifică stația și kitul în portal.");
                             failed++;
                         }
                         finally { (target as IDisposable)?.Dispose(); }
@@ -553,13 +554,13 @@ public partial class MainWindow : Window
         catch (Exception) when (cancellationToken.IsCancellationRequested) { return; }
         if (cancellationToken.IsCancellationRequested) return;
         _portalSyncStatus = attempted == 0 ? null
-            : failed == 0 ? $"Actualizate automat  {updated}" : $"Actualizate automat  {updated} · De verificat  {failed}";
+            : failed == 0 ? UiText.Format($"Actualizate automat  {updated}") : UiText.Format($"Actualizate automat  {updated} · De verificat  {failed}");
         ApplyFilter();
 
         bool PendingPortal(Profile profile) => profile.Target is null && _profiles.Contains(profile);
     }
 
-    private async void RefreshClick(object sender, RoutedEventArgs e) => await RunAsync("Se actualizează inventarul…", async () =>
+    private async void RefreshClick(object sender, RoutedEventArgs e) => await RunAsync(UiText.Get("Se actualizează inventarul…"), async () =>
     {
         _target.NextSharedPrinterCheck = default;
         if (_target.Portal is null) { await RefreshAsync(); return; }
@@ -576,25 +577,25 @@ public partial class MainWindow : Window
         ReadyCount.Text = unreadable ? "—" : printers.Count(printer => printer.DisplayStatus == "Gata").ToString();
         SpoolerStatus.Text = inventory?.Spooler switch
         {
-            "Running" => "Pornit", "Stopped" => "Oprit", "Paused" => "În pauză",
-            "StartPending" => "Pornește…", "StopPending" => "Se oprește…", null => "—", var state => state
+            "Running" => UiText.Get("Pornit"), "Stopped" => UiText.Get("Oprit"), "Paused" => UiText.Get("În pauză"),
+            "StartPending" => UiText.Get("Pornește…"), "StopPending" => UiText.Get("Se oprește…"), null => "—", var state => state
         };
         StartSpoolerFromInventory.Visibility = _target.Target is not null && inventory?.Spooler == "Stopped"
             ? Visibility.Visible : Visibility.Collapsed;
-        SpoolerServiceAction.Content = inventory?.Spooler == "Stopped" ? "Pornește Spooler" : "Repornește Spooler";
-        var spoolerAction = inventory?.Spooler == "Stopped" ? "Pornește Print Spooler" : "Repornește Print Spooler";
+        SpoolerServiceAction.Content = inventory?.Spooler == "Stopped" ? UiText.Get("Pornește Spooler") : UiText.Get("Repornește Spooler");
+        var spoolerAction = inventory?.Spooler == "Stopped" ? UiText.Get("Pornește Print Spooler") : UiText.Get("Repornește Print Spooler");
         PrinterSpoolerAction.ToolTip = spoolerAction;
         System.Windows.Automation.AutomationProperties.SetName(PrinterSpoolerAction, spoolerAction);
         ActiveName.Text = inventory?.Machine ?? _target.Portal?.MeshName ?? _target.Portal?.Machine ?? _target.Label;
-        ActiveMode.Text = _target.Target is null ? "Portal · Reconectare necesară" : inventory is null || _target == _demo
-            ? _target.Mode : $"{_target.Mode} · {(inventory.Admin ? "Administrator" : "Cont standard")}";
+        ActiveMode.Text = _target.Target is null ? UiText.Get("Portal · Reconectare necesară") : inventory is null || _target == _demo
+            ? _target.Mode : $"{_target.Mode} · {(inventory.Admin ? "Administrator" : UiText.Get("Cont standard"))}";
         ActiveName.ToolTip = inventory?.Account;
         PortGrid.ItemsSource = inventory?.Ports;
         DriverGrid.ItemsSource = inventory?.Drivers;
         ReplaceChoices(NewDriver, inventory?.Drivers.Select(driver => driver.Name).Distinct().Order().ToArray() ?? []);
         ReplaceChoices(ExistingPort, inventory?.Ports.Select(port => port.Name).Order().ToArray() ?? []);
         var diagnosisName = (DiagnosticPrinter.SelectedItem as Printer)?.Name;
-        DiagnosticPrinter.ItemsSource = new[] { new Printer("Întregul calculator", "", "", "", null, false, false, false, null) }
+        DiagnosticPrinter.ItemsSource = new[] { new Printer(UiText.Get("Întregul calculator"), "", "", "", null, false, false, false, null) }
             .Concat(printers).ToArray();
         DiagnosticPrinter.SelectedItem = DiagnosticPrinter.Items.Cast<Printer>().FirstOrDefault(printer => printer.Name == diagnosisName);
         if (DiagnosticPrinter.SelectedIndex < 0) DiagnosticPrinter.SelectedIndex = 0;
@@ -605,7 +606,7 @@ public partial class MainWindow : Window
         ApplyFilter();
         if (inventory is null) return;
         var status = $"{inventory.Machine}  ·  {DateTime.Now:HH:mm:ss}  ·  {inventory.Account}";
-        SetStatus(inventory.Warnings.Length == 0 ? status : $"{status}  ·  {inventory.Warnings[0]}", inventory.Warnings.Length > 0);
+        SetStatus(inventory.Warnings.Length == 0 ? status : $"{status}  ·  {UiText.Get(inventory.Warnings[0])}", inventory.Warnings.Length > 0);
         _ = ReadSharedSessionConnectionsAsync(_target, inventory);
     }
 
@@ -692,8 +693,8 @@ public partial class MainWindow : Window
                 .Any(field => field.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
             .OrderBy(row => row.Machine).ThenBy(row => row.Printer.Name).ToArray();
         PrinterMachineColumn.Visibility = PrinterUserColumn.Visibility = all ? Visibility.Visible : Visibility.Collapsed;
-        SearchBox.ToolTip = all ? "Caută după imprimantă, calculator, utilizator, driver sau port"
-            : "Caută după imprimantă, calculator, driver sau port";
+        SearchBox.ToolTip = all ? UiText.Get("Caută după imprimantă, calculator, utilizator, driver sau port")
+            : UiText.Get("Caută după imprimantă, calculator, driver sau port");
         if (PrinterGrid.ItemsSource is not PrinterRow[] previous || !previous.SequenceEqual(visible))
         {
             PrinterGrid.ItemsSource = visible;
@@ -714,12 +715,12 @@ public partial class MainWindow : Window
         }
         InventoryHint.Text = visible.Length > 0
             ? visible.Any(row => row.SavedAt is not null)
-                ? $"{visible.Length} afișate · Stările salvate provin din ultima citire reușită."
-                : $"{visible.Length} afișate · Starea este raportată de Windows."
-            : query.Length > 0 ? "Nicio imprimantă nu corespunde căutării."
-            : !all && _inventory?.Warnings.FirstOrDefault() is { } warning ? warning
-            : !all && _target.Target is null ? "Reconectează stația pentru a citi inventarul."
-            : "Nu sunt cozi de imprimare de afișat.";
+                ? UiText.Format($"{visible.Length} afișate · Stările salvate provin din ultima citire reușită.")
+                : UiText.Format($"{visible.Length} afișate · Starea este raportată de Windows.")
+            : query.Length > 0 ? UiText.Get("Nicio imprimantă nu corespunde căutării.")
+            : !all && _inventory?.Warnings.FirstOrDefault() is { } warning ? UiText.Get(warning)
+            : !all && _target.Target is null ? UiText.Get("Reconectează stația pentru a citi inventarul.")
+            : UiText.Get("Nu sunt cozi de imprimare de afișat.");
         if (all && _portalSyncStatus is not null) InventoryHint.Text = $"{_portalSyncStatus} · {InventoryHint.Text}";
         InventoryHint.ToolTip = InventoryHint.Text;
     }
@@ -739,12 +740,12 @@ public partial class MainWindow : Window
         PrinterActions.Visibility = manage || manageSession ? Visibility.Visible : Visibility.Collapsed;
         LocalPrinterActions.Visibility = manage && _target == _local ? Visibility.Visible : Visibility.Collapsed;
         PrinterCleanupAction.Visibility = manage || removeShared && manageSession ? Visibility.Visible : Visibility.Collapsed;
-        PrinterCleanupAction.ToolTip = removeShared ? "Elimină conexiunea partajată de pe acest PC" : "Pregătește eliminarea";
+        PrinterCleanupAction.ToolTip = removeShared ? UiText.Get("Elimină conexiunea partajată de pe acest PC") : UiText.Get("Pregătește eliminarea");
         System.Windows.Automation.AutomationProperties.SetName(PrinterCleanupAction, PrinterCleanupAction.ToolTip.ToString());
-        PausePrinterAction.ToolTip = manageSession ? "Pune coada partajată pe pauză pe gazdă" : "Pune coada pe pauză";
-        ResumePrinterAction.ToolTip = manageSession ? "Reia imprimarea cozii partajate pe gazdă" : "Reia imprimarea";
+        PausePrinterAction.ToolTip = manageSession ? UiText.Get("Pune coada partajată pe pauză pe gazdă") : UiText.Get("Pune coada pe pauză");
+        ResumePrinterAction.ToolTip = manageSession ? UiText.Get("Reia imprimarea cozii partajate pe gazdă") : UiText.Get("Reia imprimarea");
         SharePrinterAction.Visibility = manage && SupportsSharedPrinting(_target.Target) ? Visibility.Visible : Visibility.Collapsed;
-        var shareLabel = item?.Shared == true ? "Vezi adresa imprimantei partajate" : "Partajează imprimanta";
+        var shareLabel = item?.Shared == true ? UiText.Get("Vezi adresa imprimantei partajate") : UiText.Get("Partajează imprimanta");
         SharePrinterAction.ToolTip = shareLabel;
         System.Windows.Automation.AutomationProperties.SetName(SharePrinterAction, shareLabel);
         RestoreIppDriver.Visibility = manage && _target == _local && item is not null &&
@@ -753,7 +754,7 @@ public partial class MainWindow : Window
                 ? Visibility.Visible : Visibility.Collapsed;
         OpenPrinterTarget.Visibility = row is { RegistrationOnly: false } && !manage ? Visibility.Visible : Visibility.Collapsed;
         var openPrinterLabel = row?.Profile.Portal is not null && row.SavedAt is not null
-            ? "Reconectează și deschide" : "Deschide calculatorul";
+            ? UiText.Get("Reconectează și deschide") : UiText.Get("Deschide calculatorul");
         OpenPrinterTarget.ToolTip = openPrinterLabel;
         System.Windows.Automation.AutomationProperties.SetName(OpenPrinterTarget, openPrinterLabel);
         var registered = row is { RegistrationOnly: true };
@@ -765,26 +766,26 @@ public partial class MainWindow : Window
         DiagnoseSharedConnection.Visibility = manageSession ? Visibility.Collapsed : Visibility.Visible;
         RestartSpoolerBeforeActivation.Visibility = row?.Profile.Target is WindowsTarget ? Visibility.Visible : Visibility.Collapsed;
         RestartSpoolerBeforeActivation.IsEnabled = canActivate;
-        ActivateRegisteredPrinter.ToolTip = canActivate ? "Aplică imprimanta în sesiunile Windows deja deschise"
-            : "Reconectează calculatorul prin Mesh sau WinRM pentru a activa imprimanta în sesiunea utilizatorului.";
+        ActivateRegisteredPrinter.ToolTip = canActivate ? UiText.Get("Aplică imprimanta în sesiunile Windows deja deschise")
+            : UiText.Get("Reconectează calculatorul prin Mesh sau WinRM pentru a activa imprimanta în sesiunea utilizatorului.");
         PrinterActivationMessage.Text = row?.RemovalNotice ?? row?.Activation?.Message ?? "";
         PrinterActivationMessage.Visibility = PrinterActivationMessage.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (registered && !canActivate && row!.Profile.Portal is not null)
             OpenPrinterTarget.Visibility = Visibility.Visible;
-        SelectedName.Text = item?.Name ?? "Alege o imprimantă";
+        SelectedName.Text = item?.Name ?? UiText.Get("Alege o imprimantă");
         var sessionLabel = row?.Users switch
         {
-            null => "Utilizator conectat  Necunoscut",
-            (_, 0) => "Niciun utilizator conectat",
-            (var names, 1) => $"Utilizator conectat  {names}",
-            (var names, _) => $"Utilizatori conectați  {names}"
+            null => UiText.Get("Utilizator conectat  Necunoscut"),
+            (_, 0) => UiText.Get("Niciun utilizator conectat"),
+            (var names, 1) => UiText.Format($"Utilizator conectat  {names}"),
+            (var names, _) => UiText.Format($"Utilizatori conectați  {names}")
         };
         SelectedInfo.Text = row is null || item is null ? "" : string.Join(Environment.NewLine,
-            new[] { row.Machine, sessionLabel, row.SavedAt is { } readAt ? $"Ultima citire  {readAt.LocalDateTime:g}" : "",
+            new[] { row.Machine, sessionLabel, row.SavedAt is { } readAt ? UiText.Format($"Ultima citire  {readAt.LocalDateTime:g}") : "",
                  row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue ?? "",
-                 row.RegistrationOnly ? row.DisplayStatus : item.DisplayStatus,
-                 item.Driver.Length == 0 ? "" : $"Driver  {item.Driver}", item.Port.Length == 0 ? "" : $"Port  {item.Port}", item.Default ? "Imprimantă implicită" : "",
-                 item.Shared ? "Partajată" : "", item.Location ?? "" }.Where(value => value.Length > 0));
+                 row.RegistrationOnly ? row.DisplayStatus : UiText.Get(item.DisplayStatus),
+                 item.Driver.Length == 0 ? "" : $"Driver  {item.Driver}", item.Port.Length == 0 ? "" : $"Port  {item.Port}", item.Default ? UiText.Get("Imprimantă implicită") : "",
+                 item.Shared ? UiText.Get("Partajată") : "", item.Location ?? "" }.Where(value => value.Length > 0));
         var shareAddress = row is null ? null : SharedPrinterAddressFor(row);
         PrinterShareAddress.Text = shareAddress ?? "";
         PrinterShareAddress.ToolTip = shareAddress;
@@ -793,7 +794,7 @@ public partial class MainWindow : Window
 
     private Printer SelectedPrinter() => PrinterGrid.SelectedItem is PrinterRow row &&
         !row.RegistrationOnly && row.Profile == _target && row.SavedAt is null && AllPrinters.IsChecked != true
-            ? row.Printer : throw new InvalidOperationException("Deschide calculatorul și selectează imprimanta.");
+            ? row.Printer : throw new InvalidOperationException(UiText.Get("Deschide calculatorul și selectează imprimanta."));
 
     private bool CanManageSharedPrinterSession(PrinterRow? row) =>
         row is { RegistrationOnly: true, Activation.Confirmed: true, SavedAt: null } &&
@@ -810,7 +811,7 @@ public partial class MainWindow : Window
     private async void QueueActionClick(object sender, RoutedEventArgs e)
     {
         var op = ((Button)sender).Uid;
-        await RunAsync("Se trimite comanda către imprimantă…", async () =>
+        await RunAsync(UiText.Get("Se trimite comanda către imprimantă…"), async () =>
         {
             var row = PrinterGrid.SelectedItem as PrinterRow;
             var inSession = CanManageSharedPrinterSession(row);
@@ -819,7 +820,7 @@ public partial class MainWindow : Window
                 "test" => SharedPrinting.SessionTest,
                 "pause" => SharedPrinting.SessionPause,
                 "resume" => SharedPrinting.SessionResume,
-                _ => throw new InvalidOperationException("Comanda pentru coada partajată nu este disponibilă.")
+                _ => throw new InvalidOperationException(UiText.Get("Comanda pentru coada partajată nu este disponibilă."))
             }) : new PrintRequest(op, SelectedPrinter().Name);
             var result = await RequestAsync<Output>(request);
             if (!inSession) await RefreshAfterChangeAsync();
@@ -829,32 +830,32 @@ public partial class MainWindow : Window
 
     private async void JobsClick(object sender, RoutedEventArgs e)
     {
-        await RunAsync("Se citesc lucrările…", async () =>
+        await RunAsync(UiText.Get("Se citesc lucrările…"), async () =>
         {
             var row = PrinterGrid.SelectedItem as PrinterRow;
             var inSession = CanManageSharedPrinterSession(row);
             var printer = inSession ? row!.Printer : SelectedPrinter();
             var listRequest = inSession ? SharedSessionRequest(row!, SharedPrinting.SessionJobs) : new PrintRequest("jobs", printer.Name);
             var jobs = await RequestAsync<Jobs>(listRequest);
-            var dialogue = new Window { Title = "Coada · " + printer.Name, Owner = this, Width = 680, Height = 410,
+            var dialogue = new Window { Title = UiText.Get("Coada · ") + printer.Name, Owner = this, Width = 680, Height = 410,
                 MinWidth = 460, MinHeight = 300, WindowStartupLocation = WindowStartupLocation.CenterOwner, FontFamily = FontFamily };
             var layout = new DockPanel { Margin = new Thickness(16) };
             var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom);
             layout.Children.Add(footer);
-            var cancelJob = new Button { Content = "Anulează lucrarea", HorizontalAlignment = HorizontalAlignment.Right };
+            var cancelJob = new Button { Content = UiText.Get("Anulează lucrarea"), HorizontalAlignment = HorizontalAlignment.Right };
             DockPanel.SetDock(cancelJob, Dock.Right);
             footer.Children.Add(cancelJob);
-            var description = new TextBlock { Text = $"{jobs.JobsList.Length} lucrări", VerticalAlignment = VerticalAlignment.Center };
+            var description = new TextBlock { Text = UiText.Format($"{jobs.JobsList.Length} lucrări"), VerticalAlignment = VerticalAlignment.Center };
             footer.Children.Add(description);
             var list = new DataGrid { ItemsSource = jobs.JobsList };
-            foreach (var (header, path, size) in new[] { ("ID", "Id", 57), ("Document", "Document", 250), ("Utilizator", "User", 120), ("Stare", "Status", 100) })
+            foreach (var (header, path, size) in new[] { ("ID", "Id", 57), ("Document", "Document", 250), (UiText.Get("Utilizator"), "User", 120), (UiText.Get("Stare"), "Status", 100) })
                 list.Columns.Add(new DataGridTextColumn { Header = header, Binding = new System.Windows.Data.Binding(path), Width = size });
             layout.Children.Add(list);
             cancelJob.Click += async (_, _) =>
             {
-                if (list.SelectedItem is not PrintJob job) { description.Text = "Selectează o lucrare."; return; }
-                if (MessageBox.Show(dialogue, $"Anulezi lucrarea «{job.Document}»?", "Anulare lucrare", MessageBoxButton.YesNo,
+                if (list.SelectedItem is not PrintJob job) { description.Text = UiText.Get("Selectează o lucrare."); return; }
+                if (MessageBox.Show(dialogue, UiText.Format($"Anulezi lucrarea «{job.Document}»?"), UiText.Get("Anulare lucrare"), MessageBoxButton.YesNo,
                     MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 cancelJob.IsEnabled = false;
                 try
@@ -866,7 +867,7 @@ public partial class MainWindow : Window
                         list.ItemsSource = list.Items.Cast<PrintJob>().Where(item => item.Id != job.Id).ToArray();
                     else
                         list.ItemsSource = (await RequestAsync<Jobs>(listRequest)).JobsList;
-                    description.Text = $"Lucrarea #{job.Id} a fost anulată.";
+                    description.Text = UiText.Format($"Lucrarea #{job.Id} a fost anulată.");
                 }
                 catch (Exception ex) { description.Text = ex.Message; }
                 finally { cancelJob.IsEnabled = true; }
@@ -907,27 +908,27 @@ public partial class MainWindow : Window
         if (!UsbDiscoveryActive) UsbPrinterPicker.Visibility = Visibility.Collapsed;
         ScheduleUsbScan();
         AutomaticModelHelp.Text = _target == _local && PortMode.SelectedIndex == 0
-            ? "Conectează imprimanta prin USB pentru a completa modelul și portul raportate de Windows."
-            : "Alege un driver instalat sau scrie modelul imprimantei.";
+            ? UiText.Get("Conectează imprimanta prin USB pentru a completa modelul și portul raportate de Windows.")
+            : UiText.Get("Alege un driver instalat sau scrie modelul imprimantei.");
         PackagePathFields.Visibility = source == PrivateDriveMode ? Visibility.Collapsed : Visibility.Visible;
         PrivateDriveFields.Visibility = source == PrivateDriveMode ? Visibility.Visible : Visibility.Collapsed;
-        FileSource.Content = PackageOnDestination ? "Fișier ZIP sau INF pe calculatorul administrat" : "Fișier ZIP sau INF din PC / Drive sincronizat";
+        FileSource.Content = PackageOnDestination ? UiText.Get("Fișier ZIP sau INF pe calculatorul administrat") : UiText.Get("Fișier ZIP sau INF din PC / Drive sincronizat");
         BrowsePackage.Visibility = (source is 1 or 2) && !PackageOnDestination ? Visibility.Visible : Visibility.Collapsed;
         OpenDrive.Visibility = source == 2 ? Visibility.Visible : Visibility.Collapsed;
         SourceLabel.Text = source switch
         {
-            1 => "Calea fișierului ZIP sau INF",
-            PrivateDriveMode => "Pachetul din Google Drive",
-            _ => "Linkul către fișierul ZIP"
+            1 => UiText.Get("Calea fișierului ZIP sau INF"),
+            PrivateDriveMode => UiText.Get("Pachetul din Google Drive"),
+            _ => UiText.Get("Linkul către fișierul ZIP")
         };
         PackageHelp.Text = SourceMode.SelectedIndex switch
         {
-            1 when PackageOnDestination => "Indică o cale de pe calculatorul administrat. Folosește kitul Terminal 1.5.2 pentru ZIP-uri de peste 32 MiB.",
-            1 => "Poți alege un ZIP sau INF din Explorator, inclusiv din Drive pentru desktop.",
-            2 when PackageOnDestination => "Folosește un ZIP disponibil fără autentificare. Pentru un ZIP privat, descarcă-l pe calculatorul administrat și alege sursa Fișier.",
-            2 => "Lipește linkul unui ZIP disponibil fără autentificare. Pentru un folder sau fișier privat, deschide Drive și alege fișierul sincronizat ori descărcat.",
-            PrivateDriveMode => "În browser, conectează-te la Google și alege ZIP-ul din folderul privat. PrintControl preia pachetul ales.",
-            _ => "Folosește linkul HTTPS direct către arhiva ZIP furnizată de producător."
+            1 when PackageOnDestination => UiText.Get("Indică o cale de pe calculatorul administrat. Folosește kitul Terminal 1.5.2 pentru ZIP-uri de peste 32 MiB."),
+            1 => UiText.Get("Poți alege un ZIP sau INF din Explorator, inclusiv din Drive pentru desktop."),
+            2 when PackageOnDestination => UiText.Get("Folosește un ZIP disponibil fără autentificare. Pentru un ZIP privat, descarcă-l pe calculatorul administrat și alege sursa Fișier."),
+            2 => UiText.Get("Lipește linkul unui ZIP disponibil fără autentificare. Pentru un folder sau fișier privat, deschide Drive și alege fișierul sincronizat ori descărcat."),
+            PrivateDriveMode => UiText.Get("În browser, conectează-te la Google și alege ZIP-ul din folderul privat. PrintControl preia pachetul ales."),
+            _ => UiText.Get("Folosește linkul HTTPS direct către arhiva ZIP furnizată de producător.")
         };
         TcpFields.Visibility = PortMode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         ExistingPortFields.Visibility = PortMode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -936,7 +937,7 @@ public partial class MainWindow : Window
     private async void NetworkDiscoveryClick(object sender, RoutedEventArgs e)
     {
         if (_target != _local) return;
-        await RunAsync("Alege imprimanta detectată în asistentul Windows…", async () =>
+        await RunAsync(UiText.Get("Alege imprimanta detectată în asistentul Windows…"), async () =>
         {
             HashSet<string>? previous = null;
             var snapshot = await _local.Target!.SendAsync(new("inventory"));
@@ -951,7 +952,7 @@ public partial class MainWindow : Window
             if (previous is null)
             {
                 ShowPage(0);
-                SetStatus("Inventarul a fost actualizat. Selectează noua imprimantă și apasă Driver original.");
+                SetStatus(UiText.Get("Inventarul a fost actualizat. Selectează noua imprimantă și apasă Driver original."));
                 return;
             }
             var additions = (_inventory?.Printers ?? []).Where(printer => !previous.Contains(printer.Name)).ToArray();
@@ -964,8 +965,8 @@ public partial class MainWindow : Window
             if (additions.Length == 1 && PrepareManufacturerAfterDiscovery.IsChecked == true)
                 await PrepareOriginalDriverAsync(added);
             else
-                SetStatus(additions.Length == 1 ? $"Imprimanta «{added.Name}» a fost adăugată de Windows." :
-                    $"Windows a adăugat {additions.Length} imprimante. Poți selecta fiecare coadă și folosi Driver original.");
+                SetStatus(additions.Length == 1 ? UiText.Format($"Imprimanta «{added.Name}» a fost adăugată de Windows.") :
+                    UiText.Format($"Windows a adăugat {additions.Length} imprimante. Poți selecta fiecare coadă și folosi Driver original."));
         });
     }
 
@@ -979,9 +980,9 @@ public partial class MainWindow : Window
             start.ArgumentList.Add("/n");
             start.ArgumentList.Add(printerName);
         }
-        using var dialog = Process.Start(start) ?? throw new InvalidOperationException("Fereastra de imprimare Windows nu a pornit.");
+        using var dialog = Process.Start(start) ?? throw new InvalidOperationException(UiText.Get("Fereastra de imprimare Windows nu a pornit."));
         await dialog.WaitForExitAsync();
-        if (dialog.ExitCode != 0) throw new InvalidOperationException("Windows a raportat o eroare în fereastra de imprimare.");
+        if (dialog.ExitCode != 0) throw new InvalidOperationException(UiText.Get("Windows a raportat o eroare în fereastra de imprimare."));
     }
 
     private async void NativePrinterDialogClick(object sender, RoutedEventArgs e)
@@ -992,7 +993,7 @@ public partial class MainWindow : Window
 
     private async Task OpenNativePrinterSettingsAsync(Printer printer, string option, Func<string, string?, Task> openDialog)
     {
-        SetStatus($"Setările Windows pentru «{printer.Name}» sunt deschise într-o fereastră separată.");
+        SetStatus(UiText.Format($"Setările Windows pentru «{printer.Name}» sunt deschise într-o fereastră separată."));
         try
         {
             await openDialog(option, printer.Name);
@@ -1007,7 +1008,7 @@ public partial class MainWindow : Window
     private Task RefreshAfterNativeSettingsAsync()
     {
         if (_windowLifetime.IsCancellationRequested || _target != _local) return Task.CompletedTask;
-        if (!_busy) return RunAsync("Se actualizează inventarul după setările Windows…", RefreshAsync);
+        if (!_busy) return RunAsync(UiText.Get("Se actualizează inventarul după setările Windows…"), RefreshAsync);
         _nativeSettingsRefreshPending = true;
         return Task.CompletedTask;
     }
@@ -1016,7 +1017,7 @@ public partial class MainWindow : Window
     {
         if (_target != _local) return;
         var printer = SelectedPrinter();
-        await RunAsync("Se verifică driverul original…", async () =>
+        await RunAsync(UiText.Get("Se verifică driverul original…"), async () =>
         {
             var result = await PrepareOriginalDriverAsync(printer);
             if (result.UseCanonSetup)
@@ -1028,7 +1029,7 @@ public partial class MainWindow : Window
             var port = result.SuggestedPort;
             if (port is null && result.BlockedPort is not null) return;
             var choices = string.Join(" sau ", ports);
-            if (port is null && !Confirm($"Deschizi formularul pentru o coadă separată cu driverul {driver}? Alege un port {choices} al imprimantei.", "Driver original")) return;
+            if (port is null && !Confirm(UiText.Format($"Deschizi formularul pentru o coadă separată cu driverul {driver}? Alege un port {choices} al imprimantei."), UiText.Get("Driver original"))) return;
             SourceMode.SelectedIndex = 0;
             PortMode.SelectedIndex = 0;
             ExistingPort.Text = port ?? "";
@@ -1038,8 +1039,8 @@ public partial class MainWindow : Window
             _originalDriverSetup = (driver, ports, result.BlockedPort ?? "");
             ShowPage(1);
             ShowInstallResult(port is null
-                ? $"Alege portul {choices} al acestei imprimante. Dacă alegi un port TCP/IP RAW nou, verifică adresa și portul configurate pe imprimantă."
-                : $"Driverul {driver} și portul {port} sunt selectate. Apasă «Instalează imprimanta» pentru a crea coada cu driverul original.");
+                ? UiText.Format($"Alege portul {choices} al acestei imprimante. Dacă alegi un port TCP/IP RAW nou, verifică adresa și portul configurate pe imprimantă.")
+                : UiText.Format($"Driverul {driver} și portul {port} sunt selectate. Apasă «Instalează imprimanta» pentru a crea coada cu driverul original."));
         });
     }
 
@@ -1047,8 +1048,8 @@ public partial class MainWindow : Window
     {
         if (_target.Target is not WindowsTarget { IsLocal: true } target) return;
         var printer = SelectedPrinter();
-        if (!Confirm($"Restabilești Microsoft IPP Class Driver pentru «{printer.Name}»?", "Restabilire IPP")) return;
-        await RunAsync("Se restabilește driverul IPP…", async () =>
+        if (!Confirm(UiText.Format($"Restabilești Microsoft IPP Class Driver pentru «{printer.Name}»?"), UiText.Get("Restabilire IPP"))) return;
+        await RunAsync(UiText.Get("Se restabilește driverul IPP…"), async () =>
         {
             var result = (await target.RestoreIppDriverAsync(printer)).Read<Output>();
             await RefreshAsync();
@@ -1058,7 +1059,7 @@ public partial class MainWindow : Window
 
     private async Task<DiscoveredDriverResult> PrepareOriginalDriverAsync(Printer printer)
     {
-        SetStatus($"Se verifică driverul original pentru «{printer.Name}»…");
+        SetStatus(UiText.Format($"Se verifică driverul original pentru «{printer.Name}»…"));
         var target = (WindowsTarget)_local.Target!;
         var result = (await target.PrepareDiscoveredDriverAsync(printer)).Read<DiscoveredDriverResult>();
         if (result.NeedsModel)
@@ -1066,7 +1067,7 @@ public partial class MainWindow : Window
             var dialog = new DriverModelDialog(printer, result.ModelChoices ?? [], result.Lines.Length > 1 ? result.Lines[^2] : null) { Owner = this };
             if (dialog.ShowDialog() != true)
             {
-                SetStatus("Alege modelul exact pentru a pregăti driverul original.");
+                SetStatus(UiText.Get("Alege modelul exact pentru a pregăti driverul original."));
                 return result;
             }
             result = (await target.PrepareDiscoveredDriverAsync(printer, dialog.Model)).Read<DiscoveredDriverResult>();
@@ -1074,8 +1075,8 @@ public partial class MainWindow : Window
         await RefreshAsync();
         SetStatus(string.Join(" ", result.Lines));
         if (TryDriverSupportUri(result.SupportPage, out var support) &&
-            MessageBox.Show(this, "Deschizi pagina oficială a producătorului pentru a alege pachetul INF sau ZIP?",
-                "Driver original", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes)
+            MessageBox.Show(this, UiText.Get("Deschizi pagina oficială a producătorului pentru a alege pachetul INF sau ZIP?"),
+                UiText.Get("Driver original"), MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
             Process.Start(new ProcessStartInfo(support!.AbsoluteUri) { UseShellExecute = true })?.Dispose();
         }
@@ -1108,20 +1109,20 @@ public partial class MainWindow : Window
     {
         var picker = new OpenFileDialog
         {
-            Title = "Alege configurația OAuth Google pentru Desktop app",
-            Filter = "Configurație OAuth (*.json)|*.json",
+            Title = UiText.Get("Alege configurația OAuth Google pentru Desktop app"),
+            Filter = UiText.Get("Configurație OAuth (*.json)|*.json"),
             CheckFileExists = true
         };
         if (picker.ShowDialog(this) != true) return false;
         try
         {
             _driveClient = GoogleDrivePicker.DesktopClient.Read(picker.FileName);
-            SetStatus("Configurația Google Drive a fost încărcată pentru această sesiune.");
+            SetStatus(UiText.Get("Configurația Google Drive a fost încărcată pentru această sesiune."));
             return true;
         }
         catch (Exception ex)
         {
-            PackageResult.Text = ex is System.Text.Json.JsonException ? "Fișierul ales nu este o configurație JSON OAuth validă." : ex.Message;
+            PackageResult.Text = ex is System.Text.Json.JsonException ? UiText.Get("Fișierul ales nu este o configurație JSON OAuth validă.") : ex.Message;
             SetStatus(PackageResult.Text, error: true);
             return false;
         }
@@ -1130,7 +1131,7 @@ public partial class MainWindow : Window
     private async void PickPrivateDriveClick(object sender, RoutedEventArgs e)
     {
         if (_driveClient is null && !ConfigureGoogleDrive()) return;
-        await RunAsync("Alege fișierul ZIP în fereastra Google Drive din browser…", async () =>
+        await RunAsync(UiText.Get("Alege fișierul ZIP în fereastra Google Drive din browser…"), async () =>
         {
             using var operation = new CancellationTokenSource();
             _drivePickCancellation = operation;
@@ -1139,7 +1140,7 @@ public partial class MainWindow : Window
             try
             {
                 var (name, archive) = await GoogleDrivePicker.Desktop.PickZipAsync(_driveClient!,
-                    () => SetStatus("Se descarcă pachetul ales din Google Drive…"), operation.Token, UsesLocalArchive);
+                    () => SetStatus(UiText.Get("Se descarcă pachetul ales din Google Drive…")), operation.Token, UsesLocalArchive);
                 pendingArchive = archive;
                 var models = await Task.Run(archive.Inspect, operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
@@ -1151,8 +1152,8 @@ public partial class MainWindow : Window
                 ShowPackageModels(models);
                 SetStatus(PackageResult.Text);
             }
-            catch (OperationCanceledException) { SetStatus("Selecția din Google Drive a fost anulată."); }
-            catch (Exception ex) { PackageResult.Text = ex.Message; throw; }
+            catch (OperationCanceledException) { SetStatus(UiText.Get("Selecția din Google Drive a fost anulată.")); }
+            catch (Exception ex) { PackageResult.Text = UiText.Get(ex.Message); throw; }
             finally
             {
                 pendingArchive?.Dispose();
@@ -1170,16 +1171,16 @@ public partial class MainWindow : Window
         if (url.Length == 0) url = "https://drive.google.com/";
         if (!DriverPackage.TryDriveLink(url, out var drive))
         {
-            PackageResult.Text = "Introdu un link HTTPS către Google Drive sau lasă câmpul gol.";
+            PackageResult.Text = UiText.Get("Introdu un link HTTPS către Google Drive sau lasă câmpul gol.");
             return;
         }
         try { Process.Start(new ProcessStartInfo(drive.AbsoluteUri) { UseShellExecute = true }); }
-        catch (Exception ex) { PackageResult.Text = ex.Message; }
+        catch (Exception ex) { PackageResult.Text = UiText.Get(ex.Message); }
     }
 
     private async void BrowsePackageClick(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Filter = "Pachete de imprimantă (*.inf;*.zip)|*.inf;*.zip", CheckFileExists = true };
+        var picker = new OpenFileDialog { Filter = UiText.Get("Pachete de imprimantă (*.inf;*.zip)|*.inf;*.zip"), CheckFileExists = true };
         if (picker.ShowDialog(this) != true) return;
         SourceMode.SelectedIndex = (int)TerminalDriverKind.File;
         SourcePath.Text = picker.FileName;
@@ -1188,14 +1189,14 @@ public partial class MainWindow : Window
 
     private async void ReadModelsClick(object sender, RoutedEventArgs e) => await ReadModelsAsync();
 
-    private Task ReadModelsAsync() => RunAsync("Se citesc modelele din pachet…", async () =>
+    private Task ReadModelsAsync() => RunAsync(UiText.Get("Se citesc modelele din pachet…"), async () =>
     {
         try
         {
             await InspectPackageAsync();
             SetStatus(PackageResult.Text);
         }
-        catch (Exception ex) { PackageResult.Text = ex.Message; throw; }
+        catch (Exception ex) { PackageResult.Text = UiText.Get(ex.Message); throw; }
     });
 
     private async Task InspectPackageAsync()
@@ -1212,7 +1213,7 @@ public partial class MainWindow : Window
         {
             var reply = await ExchangeTerminalAsync(new(TerminalBridge.InspectPackage), source);
             if (!reply.Ok && reply.Error == "Comanda PrintControl este invalidă.")
-                throw new InvalidOperationException("Actualizează kitul Terminal de pe calculatorul administrat la 1.4 pentru a citi modelele din pachet.");
+                throw new InvalidOperationException(UiText.Get("Actualizează kitul Terminal de pe calculatorul administrat la 1.4 pentru a citi modelele din pachet."));
             _driverModels = reply.Read<DriverPackageModels>();
         }
         else
@@ -1229,9 +1230,9 @@ public partial class MainWindow : Window
         var count = models.Models.Length;
         PackageResult.Text = count switch
         {
-            0 => "Nu am găsit modele de imprimantă pentru această versiune de Windows. Verifică pachetul sau folosește completarea manuală.",
-            1 => "Am selectat singurul model găsit în pachet.",
-            _ => $"Am găsit {count} modele. Alege modelul imprimantei."
+            0 => UiText.Get("Nu am găsit modele de imprimantă pentru această versiune de Windows. Verifică pachetul sau folosește completarea manuală."),
+            1 => UiText.Get("Am selectat singurul model găsit în pachet."),
+            _ => UiText.Format($"Am găsit {count} modele. Alege modelul imprimantei.")
         };
         PackageChoices.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModelSearch.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -1255,7 +1256,7 @@ public partial class MainWindow : Window
     private TerminalDriverSource GetPackageSource(string? inf)
     {
         var source = SourcePath.Text.Trim();
-        if (source.Length == 0) throw new InvalidOperationException("Indică sursa pachetului de driver.");
+        if (source.Length == 0) throw new InvalidOperationException(UiText.Get("Indică sursa pachetului de driver."));
         return new((TerminalDriverKind)SourceMode.SelectedIndex, source, inf);
     }
 
@@ -1263,29 +1264,29 @@ public partial class MainWindow : Window
     {
         TerminalTarget terminal => Task.FromResult(terminal.Exchange(request, source)),
         MeshCentralTarget portal => portal.ExchangeAsync(request, source),
-        _ => throw new InvalidOperationException("Alege calculatorul conectat prin Terminal sau Portal.")
+        _ => throw new InvalidOperationException(UiText.Get("Alege calculatorul conectat prin Terminal sau Portal."))
     };
 
     private async Task<(string Driver, string? Inf)> SelectPackageDriverAsync()
     {
         if (SourceMode.SelectedIndex == PrivateDriveMode && _driverArchive is null)
-            throw new InvalidOperationException("Alege un ZIP prin Google Drive înainte de instalare.");
+            throw new InvalidOperationException(UiText.Get("Alege un ZIP prin Google Drive înainte de instalare."));
         if (ManualDriver.IsExpanded && !string.IsNullOrWhiteSpace(ManualDriverName.Text))
             return (ManualDriverName.Text.Trim(), InfPath.Text.Trim());
 
         if (_driverModels is null) await InspectPackageAsync();
         if (PackageModel.SelectedItem is DriverPackageModel model) return (model.Name, model.Inf);
-        throw new InvalidOperationException(_driverModels!.Models.Length == 0 ? PackageResult.Text : "Alege modelul imprimantei din lista pachetului.");
+        throw new InvalidOperationException(_driverModels!.Models.Length == 0 ? PackageResult.Text : UiText.Get("Alege modelul imprimantei din lista pachetului."));
     }
 
     private async void InstallClick(object sender, RoutedEventArgs e)
     {
-        await RunAsync("Se pregătește instalarea…", async () =>
+        await RunAsync(UiText.Get("Se pregătește instalarea…"), async () =>
         {
             try
             {
                 ShowInstallResult("");
-                if (_target == _demo) throw new InvalidOperationException("Selectează o destinație reală pentru instalare.");
+                if (_target == _demo) throw new InvalidOperationException(UiText.Get("Selectează o destinație reală pentru instalare."));
                 var automatic = SourceMode.SelectedIndex == 0;
                 var (driver, inf) = automatic ? (NewDriver.Text.Trim(), null) : await SelectPackageDriverAsync();
                 var existingPort = ExistingPort.Text.Trim();
@@ -1295,8 +1296,8 @@ public partial class MainWindow : Window
                 if (_target == _local && automatic && usbPort && (driver.Length == 0 || driver == usbDevice?.Model))
                 {
                     if (!string.IsNullOrWhiteSpace(NewPrinter.Text))
-                        throw new InvalidOperationException("Lasă numele cozii gol pentru instalarea USB automată.");
-                    SetStatus("Se verifică imprimanta USB și se pregătește driverul…");
+                        throw new InvalidOperationException(UiText.Get("Lasă numele cozii gol pentru instalarea USB automată."));
+                    SetStatus(UiText.Get("Se verifică imprimanta USB și se pregătește driverul…"));
                     var usb = (await ((WindowsTarget)_local.Target!).InstallDetectedUsbAsync(usbDevice?.InstanceId, existingPort,
                         _windowLifetime.Token)).Read<CanonUsbResult>();
                     if (usb.Status == "Installed") await RefreshAsync();
@@ -1305,7 +1306,7 @@ public partial class MainWindow : Window
                     SetStatus(details, error: usb.Status == "SetupRequired");
                     return;
                 }
-                if (driver.Length == 0) throw new InvalidOperationException("Alege un driver instalat sau indică modelul imprimantei.");
+                if (driver.Length == 0) throw new InvalidOperationException(UiText.Get("Alege un driver instalat sau indică modelul imprimantei."));
                 if (_target == _local && Regex.IsMatch(Regex.Replace(driver, @"[\s_/-]+", ""),
                     @"\A(?:(?:Canon)?(?:iSENSYS|imageCLASS)?LBP6030[BW]?|CanonLBP603060406018L)\z", RegexOptions.IgnoreCase))
                 {
@@ -1320,10 +1321,10 @@ public partial class MainWindow : Window
                     var useUsb = usbPort && string.IsNullOrWhiteSpace(NewPrinter.Text);
                     var infOnly = directInf || (automatic && usbPort);
                     if (infOnly && !useUsb)
-                        throw new InvalidOperationException("Pentru instalarea Canon din INF, alege tipul «Port existent, inclusiv USB» și lasă numele imprimantei gol. Poți lăsa portul necompletat pentru detectare automată.");
+                        throw new InvalidOperationException(UiText.Get("Pentru instalarea Canon din INF, alege tipul «Port existent, inclusiv USB» și lasă numele imprimantei gol. Poți lăsa portul necompletat pentru detectare automată."));
                     if (useUsb)
                     {
-                        SetStatus("Se verifică imprimanta Canon conectată prin USB și se pregătește driverul…");
+                        SetStatus(UiText.Get("Se verifică imprimanta Canon conectată prin USB și se pregătește driverul…"));
                         var usb = (await ((WindowsTarget)_local.Target!).InstallCanonUsbAsync(driver,
                             existingPort, archive, inf)).Read<CanonUsbResult>();
                         var details = string.Join(Environment.NewLine, usb.Lines);
@@ -1340,9 +1341,9 @@ public partial class MainWindow : Window
                 var address = PortMode.SelectedIndex == 1 ? TcpAddress.Text.Trim() : null;
                 var port = PortMode.SelectedIndex == 0 ? ExistingPort.Text.Trim() : null;
                 var number = 9100;
-                if (port is not null && port.Length == 0) throw new InvalidOperationException("Alege un port de pe destinație.");
+                if (port is not null && port.Length == 0) throw new InvalidOperationException(UiText.Get("Alege un port de pe destinație."));
                 if (address is not null && (address.Length == 0 || !int.TryParse(TcpNumber.Text, out number) || number is < 1 or > 65535))
-                    throw new InvalidOperationException("Indică adresa imprimantei și un port TCP între 1 și 65535.");
+                    throw new InvalidOperationException(UiText.Get("Indică adresa imprimantei și un port TCP între 1 și 65535."));
                 if (automatic && _originalDriverSetup is { } prepared && driver.Equals(prepared.Driver, StringComparison.OrdinalIgnoreCase))
                 {
                     var monitor = _inventory?.Ports.FirstOrDefault(item => item.Name.Equals(port, StringComparison.OrdinalIgnoreCase))?.Monitor;
@@ -1350,7 +1351,7 @@ public partial class MainWindow : Window
                         monitor == "EpsonNet Print Port" && prepared.PortTypes.Contains("EpsonNet") ||
                         (address is not null || monitor == "Standard TCP/IP Port") && prepared.PortTypes.Contains("TCP/IP");
                     if (!matchingPort || string.Equals(port, prepared.PreviousPort, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(
-                        $"Alege portul compatibil al imprimantei ({string.Join(" sau ", prepared.PortTypes)}).");
+                        UiText.Format($"Alege portul compatibil al imprimantei ({string.Join(" sau ", prepared.PortTypes)})."));
                 }
                 var name = string.IsNullOrWhiteSpace(NewPrinter.Text) ? driver.Replace('\\', '-').Replace('/', '-') : NewPrinter.Text.Trim();
                 var request = new PrintRequest("install", name, Driver: driver, Port: port, Address: address, TcpPort: number,
@@ -1365,7 +1366,7 @@ public partial class MainWindow : Window
                     DriverPackage.Archive? localArchive = null;
                     if (!automatic && !(await RequestAsync<DriverStatus>(new("driverStatus", Driver: driver))).Installed)
                     {
-                        SetStatus("Se pregătește pachetul de driver…");
+                        SetStatus(UiText.Get("Se pregătește pachetul de driver…"));
                         var archive = _driverArchive;
                         if (archive is null)
                         {
@@ -1380,18 +1381,18 @@ public partial class MainWindow : Window
                             request = request with { Package = package, Inf = selectedInf };
                         }
                     }
-                    SetStatus(automatic ? "Se caută driverul pe destinație și se configurează imprimanta…" : "Se instalează pe destinație…");
+                    SetStatus(automatic ? UiText.Get("Se caută driverul pe destinație și se configurează imprimanta…") : UiText.Get("Se instalează pe destinație…"));
                     result = localArchive is null ? await RequestAsync<Output>(request) :
                         (await ((WindowsTarget)_target.Target!).InstallArchiveAsync(request, localArchive, inf)).Read<Output>();
                 }
-                ShowInstallResult(string.Join(Environment.NewLine, result.Lines));
+                ShowInstallResult(string.Join(Environment.NewLine, result.Lines.Select(UiText.Get)));
                 _originalDriverSetup = null;
                 await RefreshAfterChangeAsync();
-                SetStatus($"Imprimanta «{name}» a fost instalată pe {_inventory?.Machine ?? _target.Label}.");
+                SetStatus(UiText.Format($"Imprimanta «{name}» a fost instalată pe {_inventory?.Machine ?? _target.Label}."));
             }
             catch (Exception ex)
             {
-                ShowInstallResult(ex.Message);
+                ShowInstallResult(UiText.Get(ex.Message));
                 SetStatus(InstallResult.Text, error: true);
             }
         });
@@ -1399,12 +1400,12 @@ public partial class MainWindow : Window
 
     private async Task InstallWithCanonSetupAsync(string model, DriverPackage.Archive? archive = null, string? reason = null)
     {
-        const string prompt = "Deschizi instalatorul oficial Canon? Pentru o conexiune USB, scoate cablul înainte de instalare și reconectează-l când îți cere instalatorul.";
-        if (!Confirm(reason is null ? prompt : $"{reason}\n\n{prompt}", "Instalator Canon")) return;
-        SetStatus("Se pregătește instalatorul oficial. Finalizează instalarea în fereastra Canon.");
+        var prompt = UiText.Get("Deschizi instalatorul oficial Canon? Pentru o conexiune USB, scoate cablul înainte de instalare și reconectează-l când îți cere instalatorul.");
+        if (!Confirm(reason is null ? prompt : $"{reason}\n\n{prompt}", UiText.Get("Instalator Canon"))) return;
+        SetStatus(UiText.Get("Se pregătește instalatorul oficial. Finalizează instalarea în fereastra Canon."));
         var result = (await ((WindowsTarget)_local.Target!).InstallCanonWithSetupAsync(model, archive: archive)).Read<Output>();
         await RefreshAsync();
-        ShowInstallResult(string.Join(Environment.NewLine, result.Lines));
+        ShowInstallResult(string.Join(Environment.NewLine, result.Lines.Select(UiText.Get)));
         SetStatus(string.Join(" ", result.Lines));
     }
 
@@ -1445,18 +1446,18 @@ public partial class MainWindow : Window
         var printer = SelectedPrinter();
         ShowPage(2);
         DiagnosticPrinter.SelectedItem = printer;
-        await RunAsync("Se verifică imprimanta…", () => DiagnoseAsync(printer.Name));
+        await RunAsync(UiText.Get("Se verifică imprimanta…"), () => DiagnoseAsync(printer.Name));
     }
 
     private async void DiagnoseClick(object sender, RoutedEventArgs e) =>
-        await RunAsync("Se verifică serviciul și jurnalele…", () =>
+        await RunAsync(UiText.Get("Se verifică serviciul și jurnalele…"), () =>
             DiagnoseAsync(DiagnosticPrinter.SelectedIndex > 0 ? (DiagnosticPrinter.SelectedItem as Printer)?.Name : null));
 
     private async Task DiagnoseAsync(string? printer)
     {
         var report = await RequestAsync<Output>(new("diagnostic", printer));
-        DiagnosticResult.Text = string.Join(Environment.NewLine + Environment.NewLine, report.Lines);
-        SetStatus("Raportul de diagnostic este disponibil.");
+        DiagnosticResult.Text = string.Join(Environment.NewLine + Environment.NewLine, report.Lines.Select(UiText.Get));
+        SetStatus(UiText.Get("Raportul de diagnostic este disponibil."));
     }
 
     private async void RestartClick(object sender, RoutedEventArgs e)
@@ -1465,21 +1466,21 @@ public partial class MainWindow : Window
         if (_busy || profile.Target is not { } destination) return;
         if (_target == _local && !_administrator)
         {
-            if (Confirm("Pentru a controla serviciul Print Spooler, deschizi PrintControl cu drepturi de administrator?", "Drepturi de administrator"))
+            if (Confirm(UiText.Get("Pentru a controla serviciul Print Spooler, deschizi PrintControl cu drepturi de administrator?"), UiText.Get("Drepturi de administrator")))
                 ElevateClick(sender, e);
             return;
         }
         var stopped = _inventory?.Spooler == "Stopped";
-        var title = stopped ? "Pornire Spooler" : "Repornire Spooler";
-        var message = stopped ? $"Pornești serviciul Print Spooler pe {ActiveName.Text}?"
-            : $"Repornești serviciul Print Spooler pe {ActiveName.Text}? Lucrările active pot fi întrerupte.";
+        var title = stopped ? UiText.Get("Pornire Spooler") : UiText.Get("Repornire Spooler");
+        var message = stopped ? UiText.Format($"Pornești serviciul Print Spooler pe {ActiveName.Text}?")
+            : UiText.Format($"Repornești serviciul Print Spooler pe {ActiveName.Text}? Lucrările active pot fi întrerupte.");
         if (!Confirm(message, title)) return;
         if (_target != profile || profile.Target != destination)
         {
-            SetStatus("Destinația s-a schimbat. Selectează din nou calculatorul pentru Print Spooler.", true);
+            SetStatus(UiText.Get("Destinația s-a schimbat. Selectează din nou calculatorul pentru Print Spooler."), true);
             return;
         }
-        await RunAsync(stopped ? "Se pornește serviciul…" : "Se repornește serviciul…", async () =>
+        await RunAsync(stopped ? UiText.Get("Se pornește serviciul…") : UiText.Get("Se repornește serviciul…"), async () =>
         {
             var result = (await destination.SendAsync(new("restartSpooler"))).Read<Output>();
             await RefreshAfterChangeAsync();
@@ -1489,12 +1490,12 @@ public partial class MainWindow : Window
 
     private async void SaveReportClick(object sender, RoutedEventArgs e)
     {
-        var picker = new SaveFileDialog { FileName = $"PrintControl-{DateTime.Now:yyyy-MM-dd}.txt", Filter = "Raport text|*.txt" };
+        var picker = new SaveFileDialog { FileName = $"PrintControl-{DateTime.Now:yyyy-MM-dd}.txt", Filter = UiText.Get("Raport text|*.txt") };
         if (picker.ShowDialog(this) == true)
-            await RunAsync("Se salvează raportul…", async () =>
+            await RunAsync(UiText.Get("Se salvează raportul…"), async () =>
             {
                 await File.WriteAllTextAsync(picker.FileName, DiagnosticResult.Text);
-                SetStatus("Raport salvat la " + picker.FileName);
+                SetStatus(UiText.Get("Raport salvat la ") + picker.FileName);
             });
     }
 
@@ -1518,7 +1519,7 @@ public partial class MainWindow : Window
 
     private void InvalidatePlan()
     {
-        if (_approvedPlan is not null) CleanupResult.Text = "Generează o previzualizare pentru selecția curentă.";
+        if (_approvedPlan is not null) CleanupResult.Text = UiText.Get("Generează o previzualizare pentru selecția curentă.");
         _approvedPlan = null;
         ExecuteCleanup.IsEnabled = false;
         CleanupPrinter.IsEnabled = RemoveAll.IsChecked != true;
@@ -1527,52 +1528,52 @@ public partial class MainWindow : Window
 
     private async void PreviewClick(object sender, RoutedEventArgs e)
     {
-        await RunAsync("Se verifică dependențele…", async () =>
+        await RunAsync(UiText.Get("Se verifică dependențele…"), async () =>
         {
             InvalidatePlan();
             var name = CleanupPrinter.Text.Trim();
             var all = RemoveAll.IsChecked == true;
-            if (!all && name.Length == 0) throw new InvalidOperationException("Alege o imprimantă, scrie numele ei exact sau selectează toate imprimantele.");
+            if (!all && name.Length == 0) throw new InvalidOperationException(UiText.Get("Alege o imprimantă, scrie numele ei exact sau selectează toate imprimantele."));
             var request = new PrintRequest("preview", all ? null : name, all, CleanPorts.IsChecked == true, CleanDrivers.IsChecked == true,
                 CleanStore.IsChecked == true, CleanRegistry.IsChecked == true);
             var preview = await RequestAsync<Preview>(request);
             var plan = preview.Plan;
             CleanupResult.Text = string.Join(Environment.NewLine,
-                new[] { $"Destinație: {ActiveName.Text}", $"Cozi ({plan.Queues.Length}): " + string.Join(", ", plan.Queues.Select(q => q.Name)),
-                    $"Porturi ({plan.Ports.Length}): " + string.Join(", ", plan.Ports),
-                    $"Drivere ({plan.Drivers.Length}): " + string.Join(", ", plan.Drivers.Select(d => $"{d.Name} [{d.Environment}]")),
-                    plan.Devices is { Length: > 0 } devices ? $"Asocieri PnP ({devices.Length}): " + string.Join(", ", devices) : "",
-                    plan.RemoveStore ? "Vor fi solicitate și eliminările pachetelor din Driver Store." : "",
-                    plan.CleanRegistry ? $"Chei de coadă verificate după eliminare: {plan.Registry.Length}" : ""
+                new[] { UiText.Format($"Destinație: {ActiveName.Text}"), UiText.Format($"Cozi ({plan.Queues.Length}): ") + string.Join(", ", plan.Queues.Select(q => q.Name)),
+                    UiText.Format($"Porturi ({plan.Ports.Length}): ") + string.Join(", ", plan.Ports),
+                    UiText.Format($"Drivere ({plan.Drivers.Length}): ") + string.Join(", ", plan.Drivers.Select(d => $"{d.Name} [{d.Environment}]")),
+                    plan.Devices is { Length: > 0 } devices ? UiText.Format($"Asocieri PnP ({devices.Length}): ") + string.Join(", ", devices) : "",
+                    plan.RemoveStore ? UiText.Get("Vor fi solicitate și eliminările pachetelor din Driver Store.") : "",
+                    plan.CleanRegistry ? UiText.Format($"Chei de coadă verificate după eliminare: {plan.Registry.Length}") : ""
                 }.Where(line => line.Length > 0));
             _approvedPlan = request with { Op = "cleanup", PlanToken = preview.Token };
             ExecuteCleanup.IsEnabled = true;
-            SetStatus("Previzualizarea este gata. Verifică lista înainte de eliminare.");
+            SetStatus(UiText.Get("Previzualizarea este gata. Verifică lista înainte de eliminare."));
         });
     }
 
     private async void CleanupClick(object sender, RoutedEventArgs e)
     {
         if (_approvedPlan is not { } request) return;
-        var scope = request.All ? "toate cozile din plan" : $"coada «{request.Name}»";
-        if (!Confirm($"Elimini {scope} de pe {ActiveName.Text} și elementele indicate în previzualizare? Lucrările rămase în aceste cozi vor fi pierdute.",
-            "Confirmă eliminarea")) return;
-        await RunAsync("Se execută planul de curățare…", async () =>
+        var scope = request.All ? UiText.Get("toate cozile din plan") : UiText.Format($"coada «{request.Name}»");
+        if (!Confirm(UiText.Format($"Elimini {scope} de pe {ActiveName.Text} și elementele indicate în previzualizare? Lucrările rămase în aceste cozi vor fi pierdute."),
+            UiText.Get("Confirmă eliminarea"))) return;
+        await RunAsync(UiText.Get("Se execută planul de curățare…"), async () =>
         {
             var result = await RequestAsync<Output>(request);
             InvalidatePlan();
             await RefreshAfterChangeAsync();
             CleanupResult.Text = string.Join(Environment.NewLine, result.Lines);
-            SetStatus(result.Partial ? "Curățare parțială. Consultă rezultatul fiecărui element." : "Curățarea s-a terminat.", result.Partial);
+            SetStatus(result.Partial ? UiText.Get("Curățare parțială. Consultă rezultatul fiecărui element.") : UiText.Get("Curățarea s-a terminat."), result.Partial);
         });
     }
 
     private async void RemovePortClick(object sender, RoutedEventArgs e)
     {
         if (PortGrid.SelectedItem is not PrintPort { Unused: true } port)
-        { SetStatus("Alege un port nefolosit eligibil.", true); return; }
-        if (!Confirm($"Elimini portul «{port.Name}» de pe {ActiveName.Text}?", "Eliminare port")) return;
-        await RunAsync("Se elimină portul…", async () =>
+        { SetStatus(UiText.Get("Alege un port nefolosit eligibil."), true); return; }
+        if (!Confirm(UiText.Format($"Elimini portul «{port.Name}» de pe {ActiveName.Text}?"), UiText.Get("Eliminare port"))) return;
+        await RunAsync(UiText.Get("Se elimină portul…"), async () =>
         {
             var result = await RequestAsync<Output>(new("removePort", port.Name));
             await RefreshAfterChangeAsync();
@@ -1694,7 +1695,7 @@ public partial class MainWindow : Window
 
     private async Task SwitchAsync(Profile profile)
     {
-        await RunAsync($"Se citește inventarul de pe {profile.Label}…", async () =>
+        await RunAsync(UiText.Format($"Se citește inventarul de pe {profile.Label}…"), async () =>
         {
             if (profile.Portal is not null) { await ReadSelectedPortalAsync(profile); return; }
             SetTarget(profile);
@@ -1722,8 +1723,8 @@ public partial class MainWindow : Window
             if (profile != _target || profile.Target != previousTarget) SetTarget(profile);
             if (inventory is not null) AcceptInventory(inventory);
             else if (profile.PortalSyncIssue is { } issue) SetStatus(issue, true);
-            else if (profile.Portal?.AgentOnline == false) SetStatus("Agentul Mesh a fost raportat offline la ultima actualizare.");
-            else SetStatus("Folosește Reconectează pentru a reautoriza citirea inventarului.");
+            else if (profile.Portal?.AgentOnline == false) SetStatus(UiText.Get("Agentul Mesh a fost raportat offline la ultima actualizare."));
+            else SetStatus(UiText.Get("Folosește Reconectează pentru a reautoriza citirea inventarului."));
         }
         catch (Exception ex) when (!_windowLifetime.IsCancellationRequested)
         {
@@ -1768,13 +1769,13 @@ public partial class MainWindow : Window
         {
             ShowPage(0);
             var message = profile.Portal?.AgentOnline == false
-                ? "Stația este în lista Mesh. Agentul a fost raportat offline la ultima actualizare."
-                : "Stație salvată. Reconectează pentru a citi imprimantele sau instalează kitul din Conexiuni.";
+                ? UiText.Get("Stația este în lista Mesh. Agentul a fost raportat offline la ultima actualizare.")
+                : UiText.Get("Stație salvată. Reconectează pentru a citi imprimantele sau instalează kitul din Conexiuni.");
             SetStatus(profile.PortalSyncIssue ?? message);
         }
         ShowInstallResult("");
-        DiagnosticResult.Text = "Selectează o coadă sau rulează diagnosticul calculatorului.";
-        CleanupResult.Text = "Previzualizarea afișează elementele vizate.";
+        DiagnosticResult.Text = UiText.Get("Selectează o coadă sau rulează diagnosticul calculatorului.");
+        CleanupResult.Text = UiText.Get("Previzualizarea afișează elementele vizate.");
         ExistingPort.Text = "";
         RemoveAll.IsChecked = false;
         UpdateInstallMode();
@@ -1783,8 +1784,8 @@ public partial class MainWindow : Window
 
     private void UpdateTargetActions()
     {
-        RefreshButton.ToolTip = _target.Target is null ? "Reîncearcă citirea inventarului prin portal cu datele salvate"
-            : "Actualizează inventarul calculatorului selectat";
+        RefreshButton.ToolTip = _target.Target is null ? UiText.Get("Reîncearcă citirea inventarului prin portal cu datele salvate")
+            : UiText.Get("Actualizează inventarul calculatorului selectat");
         ReconnectButton.Visibility = _target.Portal is null ? Visibility.Collapsed : Visibility.Visible;
         NavInstall.IsEnabled = NavDiagnostic.IsEnabled = NavCleanup.IsEnabled = _target.Target is not null;
     }
@@ -1794,11 +1795,11 @@ public partial class MainWindow : Window
 
     private async void ConnectTerminalClick(object sender, RoutedEventArgs e)
     {
-        await RunAsync("Se așteaptă inventarul din terminal…", async () =>
+        await RunAsync(UiText.Get("Se așteaptă inventarul din terminal…"), async () =>
         {
             var terminal = new TerminalTarget(this, TerminalClipboard.IsChecked == true);
             var inventory = (await terminal.SendAsync(new("inventory"))).Read<Inventory>();
-            var profile = new Profile($"Terminal · {inventory.Machine}", "Terminal manual", terminal);
+            var profile = new Profile($"Terminal · {inventory.Machine}", UiText.Get("Terminal manual"), terminal);
             _profiles.Add(profile);
             SetTarget(profile);
             AcceptInventory(inventory);
@@ -1859,7 +1860,7 @@ public partial class MainWindow : Window
         var remember = setup.RememberCredential;
         var prepared = setup.PreparedTarget;
         setup.ClearSecrets();
-        await RunAsync("Se verifică accesul la stație prin portal…", async () =>
+        await RunAsync(UiText.Get("Se verifică accesul la stație prin portal…"), async () =>
         {
             using var deadline = PortalReadDeadline();
             MeshCentralTarget? mesh = null;
@@ -1895,16 +1896,16 @@ public partial class MainWindow : Window
                         _credentialStore.Save(scope, login);
                         _changedCredentialScopes.Add(scope);
                         MeshDirectoryCredentialsChanged(scope);
-                        SetStatus("Datele de acces sunt salvate în Windows pentru reconectarea automată la acest portal.");
+                        SetStatus(UiText.Get("Datele de acces sunt salvate în Windows pentru reconectarea automată la acest portal."));
                     }
                     else if (remember)
                     {
-                        SetStatus("Utilizatorul a fost reținut. Portalul a cerut autentificare în doi pași.");
+                        SetStatus(UiText.Get("Utilizatorul a fost reținut. Portalul a cerut autentificare în doi pași."));
                     }
                 }
                 catch (Exception ex) when (ex is Win32Exception or ArgumentException)
                 {
-                    SetStatus("Stația este conectată. Windows nu a putut salva datele de acces.", true);
+                    SetStatus(UiText.Get("Stația este conectată. Windows nu a putut salva datele de acces."), true);
                 }
                 ShowPage(0);
                 if (selectPrinter is not null && saved?.Link == link) SelectPrinter(selectPrinter);
@@ -1920,7 +1921,7 @@ public partial class MainWindow : Window
                 }
                 if (ex.Message.Contains(MeshCentralTarget.MissingKitCode, StringComparison.Ordinal))
                     SetPortalKitState(device, available: false);
-                MessageBox.Show(this, ex.Message, "Conectare prin portal · Diagnostic", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, UiText.Get(ex.Message), UiText.Get("Conectare prin portal · Diagnostic"), MessageBoxButton.OK, MessageBoxImage.Information);
                 throw;
             }
         });
@@ -1934,17 +1935,17 @@ public partial class MainWindow : Window
     private void UpdateConnectionMode()
     {
         var viaAgent = ConnectionMode.SelectedIndex == 2;
-        EndpointLabel.Text = viaAgent ? "URL releu" : "Nume DNS al calculatorului";
-        AccountLabel.Text = viaAgent ? "ID agent" : @"Cont Windows (opțional, de exemplu DOMENIU\utilizator)";
-        SecretLabel.Text = viaAgent ? "Cheie operator" : "Parolă (pentru contul introdus)";
+        EndpointLabel.Text = viaAgent ? UiText.Get("URL releu") : UiText.Get("Nume DNS al calculatorului");
+        AccountLabel.Text = viaAgent ? UiText.Get("ID agent") : UiText.Get(@"Cont Windows (opțional, de exemplu DOMENIU\utilizator)");
+        SecretLabel.Text = viaAgent ? UiText.Get("Cheie operator") : UiText.Get("Parolă (pentru contul introdus)");
         WinRmPortFields.Visibility = viaAgent ? Visibility.Collapsed : Visibility.Visible;
         TlsFields.Visibility = viaAgent ? Visibility.Visible : Visibility.Collapsed;
         WinRmPort.Text = ConnectionMode.SelectedIndex == 1 ? "5985" : "5986";
         ConnectionHelp.Text = ConnectionMode.SelectedIndex switch
         {
-            0 => "Folosește un listener WinRM HTTPS configurat și un certificat de încredere.",
-            1 => "Folosește numele DNS al unui calculator accesibil prin Kerberos.",
-            _ => "Agentul trebuie să fie înscris și pornit pe calculatorul administrat."
+            0 => UiText.Get("Folosește un listener WinRM HTTPS configurat și un certificat de încredere."),
+            1 => UiText.Get("Folosește numele DNS al unui calculator accesibil prin Kerberos."),
+            _ => UiText.Get("Agentul trebuie să fie înscris și pornit pe calculatorul administrat.")
         };
         Endpoint.Clear();
         RemoteAccount.Clear();
@@ -1954,7 +1955,7 @@ public partial class MainWindow : Window
 
     private async void ConnectClick(object sender, RoutedEventArgs e)
     {
-        await RunAsync("Se verifică legătura cu destinația…", async () =>
+        await RunAsync(UiText.Get("Se verifică legătura cu destinația…"), async () =>
         {
             var address = Endpoint.Text.Trim();
             var account = RemoteAccount.Text.Trim();
@@ -1970,8 +1971,8 @@ public partial class MainWindow : Window
             {
                 if (!Regex.IsMatch(address, @"\A[A-Za-z0-9][A-Za-z0-9.-]{0,252}\z") ||
                     !int.TryParse(WinRmPort.Text, out var port) || port is < 1 or > 65535)
-                    throw new ArgumentException("Verifică numele DNS și portul WinRM.");
-                if (account.Length == 0 && secret.Length > 0) throw new ArgumentException("Introdu și numele contului Windows.");
+                    throw new ArgumentException(UiText.Get("Verifică numele DNS și portul WinRM."));
+                if (account.Length == 0 && secret.Length > 0) throw new ArgumentException(UiText.Get("Introdu și numele contului Windows."));
                 var kerberos = ConnectionMode.SelectedIndex == 1;
                 profile = new(address, kerberos ? "WinRM Kerberos" : "WinRM HTTPS",
                     new WindowsTarget(new(address, port, kerberos, account, secret)));
@@ -1991,10 +1992,10 @@ public partial class MainWindow : Window
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" };
             if (Environment.GetCommandLineArgs().Contains("--demo")) start.Arguments = "--demo";
-            using var elevated = Process.Start(start) ?? throw new InvalidOperationException("Windows nu a pornit PrintControl ca administrator.");
+            using var elevated = Process.Start(start) ?? throw new InvalidOperationException(UiText.Get("Windows nu a pornit PrintControl ca administrator."));
             Close();
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { SetStatus("Pornirea ca administrator a fost anulată."); }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { SetStatus(UiText.Get("Pornirea ca administrator a fost anulată.")); }
         catch (Exception ex) { SetStatus(ex.Message, true); }
     }
 
@@ -2044,13 +2045,13 @@ public partial class MainWindow : Window
         (string Names, int Count)? Users = null, bool RegistrationOnly = false, PrinterActivationNotice? Activation = null,
         string? RemovalNotice = null)
     {
-        public string UserLabel => Users switch { null => "Necunoscut", (_, 0) => "Niciunul", (var names, _) => names };
-        public string DisplayStatus => RegistrationOnly ? RemovalNotice is not null ? "Eliminare incompletă" :
-            Activation?.Confirmed == true ? "Activare confirmată" :
+        public string UserLabel => Users switch { null => UiText.Get("Necunoscut"), (_, 0) => UiText.Get("Niciunul"), (var names, _) => names };
+        public string DisplayStatus => RegistrationOnly ? RemovalNotice is not null ? UiText.Get("Eliminare incompletă") :
+            Activation?.Confirmed == true ? UiText.Get("Activare confirmată") :
             SavedAt is not null && Profile.Portal?.SharedPrinterConfirmations?.ContainsKey(Printer.Name) == true
-                ? "Activare confirmată anterior" : "Conexiune înregistrată" :
-            SavedAt is null ? Printer.DisplayStatus :
-            Profile.InventoryRefreshFailure is null ? "Inventar salvat" : "Ultima citire";
+                ? UiText.Get("Activare confirmată anterior") : UiText.Get("Conexiune înregistrată") :
+            SavedAt is null ? UiText.Get(Printer.DisplayStatus) :
+            Profile.InventoryRefreshFailure is null ? UiText.Get("Inventar salvat") : UiText.Get("Ultima citire");
         public string StateColor => RemovalNotice is not null ? "#A64920" : SavedAt is not null ? "#66758C" :
             RegistrationOnly && Activation?.Confirmed == true ? "#14785C" : Printer.StateColor;
         public string JobLabel => SavedAt is null ? Printer.JobLabel : "—";

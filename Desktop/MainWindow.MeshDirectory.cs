@@ -52,8 +52,8 @@ public partial class MainWindow
             if (updated + failed > 0)
             {
                 MeshDirectoryButton.ToolTip = failed > 0
-                    ? $"{updated} portaluri actualizate · {failed} portaluri fără o listă completă. Datele anterioare au fost păstrate la erori."
-                    : $"Lista Mesh a fost verificată la {DateTime.Now:HH:mm:ss}.";
+                    ? UiText.Format($"{updated} portaluri actualizate · {failed} portaluri fără o listă completă. Datele anterioare au fost păstrate la erori.")
+                    : UiText.Format($"Lista Mesh a fost verificată la {DateTime.Now:HH:mm:ss}.");
                 if (_meshDirectoryAuthRequired.Count > 0)
                     MeshDirectoryButton.ToolTip += " Un portal cere reconectare.";
             }
@@ -147,10 +147,10 @@ public partial class MainWindow
         var credential = new PortalCredential(setup.User.Trim(), setup.Password, endpoint.Query);
         var remember = setup.RememberCredential && string.IsNullOrWhiteSpace(setup.Otp);
         setup.ClearSecrets();
-        return RunAsync("Se actualizează lista calculatoarelor din Mesh…", () =>
+        return RunAsync(UiText.Get("Se actualizează lista calculatoarelor din Mesh…"), () =>
         {
             var updated = ReconcilePortalDirectory(scope, stations);
-            var status = $"{endpoint.Host} · {stations.Count} calculatoare · {updated.Added} noi · {updated.Removed} eliminate din listă";
+            var status = UiText.Format($"{endpoint.Host} · {stations.Count} calculatoare · {updated.Added} noi · {updated.Removed} eliminate din listă");
             try
             {
                 _credentialStore.SaveUser(scope, credential.User);
@@ -162,7 +162,7 @@ public partial class MainWindow
                 }
                 _meshDirectoryAuthRequired.Remove(scope);
                 _meshDirectoryAttempts[scope] = DateTimeOffset.UtcNow;
-                MeshDirectoryButton.ToolTip = $"Lista Mesh a fost verificată la {DateTime.Now:HH:mm:ss}.";
+                MeshDirectoryButton.ToolTip = UiText.Format($"Lista Mesh a fost verificată la {DateTime.Now:HH:mm:ss}.");
                 SetStatus(status);
             }
             catch (Exception ex) when (ex is Win32Exception or ArgumentException)
@@ -231,7 +231,7 @@ public partial class MainWindow
             var login = _credentialStore.Read(PortalCredentialStore.Scope(device));
             if (login is null)
             {
-                profile.PortalSyncIssue = "Folosește Reconectează pentru a autoriza citirea inventarului prin portal.";
+                profile.PortalSyncIssue = UiText.Get("Folosește Reconectează pentru a autoriza citirea inventarului prin portal.");
                 return null;
             }
             client = await _connectSavedPortal(login.ForDevice(device), portal.KitFolder, login.User, login.Password, cancellationToken);
@@ -265,7 +265,7 @@ public partial class MainWindow
         try { _portalStore.SaveExisting(latest); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
-            SetStatus("Starea kitului a fost verificată în sesiunea curentă. Salvarea pe acest PC a eșuat.", true);
+            SetStatus(UiText.Get("Starea kitului a fost verificată în sesiunea curentă. Salvarea pe acest PC a eșuat."), true);
         }
     }
 }

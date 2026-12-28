@@ -22,6 +22,6 @@ public partial class DriverModelDialog : Window
     private void Accept(object sender, RoutedEventArgs e)
     {
         if (Model.Length is > 0 and <= 512) DialogResult = true;
-        else FormError.Text = "Alege sau scrie modelul exact al imprimantei.";
+        else FormError.Text = UiText.Get("Alege sau scrie modelul exact al imprimantei.");
     }
 }

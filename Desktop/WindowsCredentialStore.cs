@@ -31,7 +31,7 @@ internal static class WindowsCredentialStore
     internal static void Save(string target, byte[] blob)
     {
         if (blob.Length is <= 0 or > MaxBlobBytes)
-            throw new ArgumentException("Datele depășesc limita Windows pentru stocare.");
+            throw new ArgumentException(UiText.Get("Datele depășesc limita Windows pentru stocare."));
         var zeros = new byte[blob.Length];
         var buffer = Marshal.AllocHGlobal(blob.Length);
         try

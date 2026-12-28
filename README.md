@@ -1,6 +1,8 @@
 # PrintControl
 
-PrintControl este o aplicație portabilă pentru administrarea imprimantelor în Windows. Are interfață în limba română și permite gestionarea imprimantelor locale și a stațiilor la care ai acces administrativ.
+[Read in English](docs/en/README.md)
+
+PrintControl este o aplicație portabilă pentru administrarea imprimantelor în Windows. Interfața este disponibilă în română și engleză și permite gestionarea imprimantelor locale și a stațiilor la care ai acces administrativ.
 
 [**Descarcă PrintControl.exe pentru Windows x64**](https://github.com/stavila0170/PrintControl/releases/latest/download/PrintControl.exe) · [Versiuni anterioare](https://github.com/stavila0170/PrintControl/releases) · [Instalare și compilare](GHID-INSTALARE.md)
 
@@ -17,6 +19,8 @@ PrintControl este o aplicație portabilă pentru administrarea imprimantelor în
 1. Descarcă și deschide `PrintControl.exe` pe Windows x64. Executabilul include .NET Desktop Runtime 8. Poți folosi și [descărcarea din Google Drive](https://is.gd/printcontrol_x64).
 2. Alege **Acest PC** pentru imprimantele calculatorului curent. **Conexiuni → Explorează cu date demonstrative** deschide inventarul demonstrativ.
 3. Pentru instalare, curățare și repornirea serviciului, folosește **Conexiuni → Pornește ca administrator** dacă Windows cere elevare.
+
+Pentru interfața în engleză, apasă **English** în partea de jos a barei laterale și redeschide aplicația. Butonul **Română** revine la interfața inițială după redeschidere.
 
 ## Documentație
 

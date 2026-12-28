@@ -20,7 +20,7 @@ internal sealed class TerminalTarget(Window owner, bool quickClipboard) : ITarge
             Owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(item => item.IsActive) ?? owner
         };
         if (window.ShowDialog() != true || window.Result is not { } result)
-            return Reply.Fail("Schimbul cu terminalul a fost închis. Verifică starea dacă ai rulat deja comanda.");
+            return Reply.Fail(UiText.Get("Schimbul cu terminalul a fost închis. Verifică starea dacă ai rulat deja comanda."));
         if (result.Reply.Ok) _machine ??= result.Machine;
         return result.Reply;
     }

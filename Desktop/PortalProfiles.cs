@@ -19,8 +19,8 @@ internal sealed record PortalProfile(string Link, string KitFolder, string Machi
         online == false ? "Offline" : online == true && kit == true ? "Online" : "Unverified";
 
     internal static string RowHint(bool? online, bool? kit) =>
-        $"{(online == true ? "Agent online" : online == false ? "Agent offline" : "Stare agent necunoscută")} · " +
-        (kit == true ? "Kit verificat" : kit == false ? "Kit lipsă în folderul configurat" : "Kit neverificat");
+        $"{(online == true ? "Agent online" : online == false ? "Agent offline" : UiText.Get("Stare agent necunoscută"))} · " +
+        (kit == true ? UiText.Get("Kit verificat") : kit == false ? UiText.Get("Kit lipsă în folderul configurat") : UiText.Get("Kit neverificat"));
 
     internal static string AddressFor(Uri endpoint, bool keepKey = false) => new UriBuilder(endpoint)
     {
@@ -94,7 +94,7 @@ internal sealed class PortalProfiles(string file)
     {
         var directory = stations.ToDictionary(station => PortalProfile.LinkFor(station.Device), StringComparer.Ordinal);
         if (stations.Any(station => PortalCredentialStore.Scope(station.Device) != scope))
-            throw new InvalidOperationException("Lista conține stații din alt portal.");
+            throw new InvalidOperationException(UiText.Get("Lista conține stații din alt portal."));
 
         PortalDirectoryChange? change = null;
         Update(snapshot =>

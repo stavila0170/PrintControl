@@ -4,13 +4,13 @@ namespace PrintControl;
 
 internal sealed class DemoTarget : ITarget
 {
-    public static readonly Inventory Sample = new("Atelier · Demo", "Operator demonstrativ", true, "Running",
+    public static readonly Inventory Sample = new(UiText.Get("Atelier · Demo"), UiText.Get("Operator demonstrativ"), true, "Running",
     [
-        new("Brother MFC-L2710DW", "Brother MFC-L2710DW series", "USB001", "Normal", 0, false, false, false, "Recepție"),
-        new("Canon iR-ADV C3530", "Canon Generic Plus UFR II", "IP_192.0.2.34:9100", "Paused", 3, false, false, true, "Birou"),
-        new("HP LaserJet Pro M404", "HP Universal Printing PCL 6", "IP_192.0.2.15:9100", "Normal", 0, false, true, true, "Etajul 1"),
+        new("Brother MFC-L2710DW", "Brother MFC-L2710DW series", "USB001", "Normal", 0, false, false, false, UiText.Get("Recepție")),
+        new("Canon iR-ADV C3530", "Canon Generic Plus UFR II", "IP_192.0.2.34:9100", "Paused", 3, false, false, true, UiText.Get("Birou")),
+        new("HP LaserJet Pro M404", "HP Universal Printing PCL 6", "IP_192.0.2.15:9100", "Normal", 0, false, true, true, UiText.Get("Etajul 1")),
         new("Microsoft Print to PDF", "Microsoft Print To PDF", "PORTPROMPT:", "Normal", 0, false, false, false, null),
-        new("Zebra ZD421", "ZDesigner ZD421-203dpi ZPL", "IP_192.0.2.52:9100", "Offline", 1, true, false, false, "Depozit")
+        new("Zebra ZD421", "ZDesigner ZD421-203dpi ZPL", "IP_192.0.2.52:9100", "Offline", 1, true, false, false, UiText.Get("Depozit"))
     ],
     [
         new("USB001", null, "USB Monitor", false),
@@ -33,16 +33,16 @@ internal sealed class DemoTarget : ITarget
         var data = request.Op switch
         {
             "inventory" => (object)Sample,
-            "diagnostic" => new Output(["Atelier · date demonstrative", "Spooler: Running",
-                "Imprimantă vizată: " + (request.Name ?? "întregul calculator"),
-                "Jurnalul demonstrativ nu conține erori recente."]),
+            "diagnostic" => new Output([UiText.Get("Atelier · date demonstrative"), "Spooler: Running",
+                UiText.Get("Imprimantă vizată: ") + (request.Name ?? UiText.Get("întregul calculator")),
+                UiText.Get("Jurnalul demonstrativ nu conține erori recente.")]),
             "jobs" => new Jobs(Sample.Printers.Any(item => item.Name == request.Name && item.JobCount > 0)
-                ? [new PrintJob(1, "Raport atelier.pdf", "Operator", "Paused", 2)] : []),
+                ? [new PrintJob(1, UiText.Get("Raport atelier.pdf"), "Operator", "Paused", 2)] : []),
             "preview" => Preview(request),
             _ => null
         };
         return Task.FromResult(data is null
-            ? Reply.Fail("Date demonstrative. Selectează un calculator real pentru această comandă.")
+            ? Reply.Fail(UiText.Get("Date demonstrative. Selectează un calculator real pentru această comandă."))
             : new Reply(true, JsonSerializer.SerializeToElement(data, Protocol.Json), null));
     }
 

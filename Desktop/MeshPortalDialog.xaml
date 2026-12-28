@@ -1,53 +1,53 @@
-<Window x:Class="PrintControl.MeshPortalDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Conectare prin portal" Width="585" SizeToContent="Height"
+<Window xmlns:loc="clr-namespace:PrintControl" x:Class="PrintControl.MeshPortalDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{loc:UiLabel Source='Conectare prin portal'}" Width="585" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Background="#F4F7FA" FontFamily="Segoe UI">
     <DockPanel Margin="22">
         <StackPanel DockPanel.Dock="Bottom">
             <TextBlock x:Name="FormError" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                <Button Content="Renunță" IsCancel="True" Margin="0,0,8,0"/>
-                <Button x:Name="ReadInventory" Content="Citește inventarul" Style="{StaticResource Primary}" IsDefault="True" Click="Accept"/>
+                <Button Content="{loc:UiLabel Source='Renunță'}" IsCancel="True" Margin="0,0,8,0"/>
+                <Button x:Name="ReadInventory" Content="{loc:UiLabel Source='Citește inventarul'}" Style="{StaticResource Primary}" IsDefault="True" Click="Accept"/>
             </StackPanel>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
-                <TextBlock x:Name="PortalDialogTitle" Text="Conectează calculatorul prin portal" FontSize="20" FontWeight="SemiBold"/>
-                <TextBlock x:Name="PortalHelp" Text="Alege o stație din lista MeshCentral sau lipește linkul fișei ei."
+                <TextBlock x:Name="PortalDialogTitle" Text="{loc:UiLabel Source='Conectează calculatorul prin portal'}" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock x:Name="PortalHelp" Text="{loc:UiLabel Source='Alege o stație din lista MeshCentral sau lipește linkul fișei ei.'}"
                            Style="{StaticResource Caption}" Margin="0,5,0,0"/>
-                <TextBlock Text="Adresa HTTPS a portalului sau linkul fișei" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="DeviceLink" LostFocus="PortalAddressChanged" AutomationProperties.Name="Adresa HTTPS a portalului sau linkul fișei"/>
-                <TextBlock Text="Cont în portal sau utilizatorul tokenului" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="PortalUser" AutomationProperties.Name="Cont în portal"/>
-                <TextBlock Text="Parolă sau parola tokenului" Style="{StaticResource FieldLabel}"/>
-                <PasswordBox x:Name="PortalPassword" AutomationProperties.Name="Parolă cont portal"/>
-                <TextBlock Text="Cod în doi pași, dacă este necesar" Style="{StaticResource FieldLabel}"/>
-                <PasswordBox x:Name="PortalOtp" AutomationProperties.Name="Cod de autentificare"/>
-                <Button x:Name="ReadStations" Content="Actualizează lista Mesh" Click="ReadStationsClick"
+                <TextBlock Text="{loc:UiLabel Source='Adresa HTTPS a portalului sau linkul fișei'}" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="DeviceLink" LostFocus="PortalAddressChanged" AutomationProperties.Name="{loc:UiLabel Source='Adresa HTTPS a portalului sau linkul fișei'}"/>
+                <TextBlock Text="{loc:UiLabel Source='Cont în portal sau utilizatorul tokenului'}" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="PortalUser" AutomationProperties.Name="{loc:UiLabel Source='Cont în portal'}"/>
+                <TextBlock Text="{loc:UiLabel Source='Parolă sau parola tokenului'}" Style="{StaticResource FieldLabel}"/>
+                <PasswordBox x:Name="PortalPassword" AutomationProperties.Name="{loc:UiLabel Source='Parolă cont portal'}"/>
+                <TextBlock Text="{loc:UiLabel Source='Cod în doi pași, dacă este necesar'}" Style="{StaticResource FieldLabel}"/>
+                <PasswordBox x:Name="PortalOtp" AutomationProperties.Name="{loc:UiLabel Source='Cod de autentificare'}"/>
+                <Button x:Name="ReadStations" Content="{loc:UiLabel Source='Actualizează lista Mesh'}" Click="ReadStationsClick"
                         HorizontalAlignment="Left" Margin="0,10,0,0"/>
                 <StackPanel x:Name="StationPicker" Visibility="Collapsed">
-                    <TextBlock Text="Caută după numele calculatorului sau DNS" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="{loc:UiLabel Source='Caută după numele calculatorului sau DNS'}" Style="{StaticResource FieldLabel}"/>
                     <TextBox x:Name="StationSearch" TextChanged="StationSearchChanged"
-                             AutomationProperties.Name="Caută calculator"/>
+                             AutomationProperties.Name="{loc:UiLabel Source='Caută calculator'}"/>
                     <ListBox x:Name="StationList" Margin="0,5,0,0" MinHeight="32" MaxHeight="138"
                              ItemTemplate="{StaticResource MeshDestination}" SelectionChanged="StationSelected"
-                             AutomationProperties.Name="Calculatoare din Mesh">
+                             AutomationProperties.Name="{loc:UiLabel Source='Calculatoare din Mesh'}">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
-                    <Button x:Name="ImportDirectory" Content="Importă lista completă în PrintControl" Click="ImportDirectoryClick"
+                    <Button x:Name="ImportDirectory" Content="{loc:UiLabel Source='Importă lista completă în PrintControl'}" Click="ImportDirectoryClick"
                             HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel x:Name="StationOptions">
-                    <TextBlock Text="Folderul kitului Transport pe calculatorul administrat" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="KitFolder" AutomationProperties.Name="Folderul kitului Transport"/>
-                    <Button x:Name="InstallKit" Content="Instalează kitul pe stația aleasă…" Click="InstallKitClick"
+                    <TextBlock Text="{loc:UiLabel Source='Folderul kitului Transport pe calculatorul administrat'}" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="KitFolder" AutomationProperties.Name="{loc:UiLabel Source='Folderul kitului Transport'}"/>
+                    <Button x:Name="InstallKit" Content="{loc:UiLabel Source='Instalează kitul pe stația aleasă…'}" Click="InstallKitClick"
                             HorizontalAlignment="Left" Margin="0,8,0,0"/>
                 </StackPanel>
-                <CheckBox x:Name="SaveCredential" Content="Reține datele de acces pentru acest portal" Margin="0,12,0,0" IsChecked="True"/>
-                <TextBlock Text="Windows reține utilizatorul după conectare. Opțiunea salvează și parola pentru reconectare. Codul în doi pași se introduce la cererea portalului."
+                <CheckBox x:Name="SaveCredential" Content="{loc:UiLabel Source='Reține datele de acces pentru acest portal'}" Margin="0,12,0,0" IsChecked="True"/>
+                <TextBlock Text="{loc:UiLabel Source='Windows reține utilizatorul după conectare. Opțiunea salvează și parola pentru reconectare. Codul în doi pași se introduce la cererea portalului.'}"
                            Style="{StaticResource Caption}" Margin="0,4,0,0"/>
-                <Button x:Name="ForgetCredential" Content="Șterge datele de acces salvate" Click="ForgetCredentialClick"
+                <Button x:Name="ForgetCredential" Content="{loc:UiLabel Source='Șterge datele de acces salvate'}" Click="ForgetCredentialClick"
                         HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
             </StackPanel>
         </ScrollViewer>

@@ -18,7 +18,7 @@ public partial class SharedPrinterNameDialog : Window
     {
         if (!SharedPrinting.ValidShareName(ShareName))
         {
-            ValidationText.Text = "Introdu un nume de partajare valid, de până la 80 de caractere.";
+            ValidationText.Text = UiText.Get("Introdu un nume de partajare valid, de până la 80 de caractere.");
             return;
         }
         DialogResult = true;
