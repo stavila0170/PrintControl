@@ -61,9 +61,11 @@ public static class UiText
         }
     }
 
-    public static string Get(string text)
+    public static string Get(string text) => Get(text, IsEnglish);
+
+    internal static string Get(string text, bool english)
     {
-        if (!IsEnglish) return text;
+        if (!english) return text;
         if (English.Value.TryGetValue(text, out var translation)) return translation;
 
         var diagnosticStart = text.LastIndexOf(" [PC-", StringComparison.Ordinal);

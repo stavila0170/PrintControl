@@ -23,8 +23,8 @@
                     </Border>
                     <TextBlock x:Name="LanguageLabel" Text="{loc:UiLabel Source='Limba aplicației'}"
                                Foreground="White" FontWeight="SemiBold" Margin="2,16,0,5"/>
-                    <ComboBox x:Name="LanguagePicker" AutomationProperties.LabeledBy="{Binding ElementName=LanguageLabel}"
-                              MinHeight="36" Padding="8,4" FontWeight="SemiBold" Foreground="{StaticResource Ink}">
+                    <ComboBox x:Name="LanguagePicker" Style="{StaticResource LanguagePickerStyle}"
+                              AutomationProperties.LabeledBy="{Binding ElementName=LanguageLabel}">
                         <ComboBoxItem x:Name="RomanianLanguage" Content="Română"/>
                         <ComboBoxItem x:Name="EnglishLanguage" Content="English"/>
                     </ComboBox>

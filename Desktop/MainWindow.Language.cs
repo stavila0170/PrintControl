@@ -39,10 +39,8 @@ public partial class MainWindow
         LanguageNotice.Visibility = restartRequired ? Visibility.Visible : Visibility.Collapsed;
         if (!restartRequired) return;
 
-        var choice = WithMeshDirectoryPaused(() => MessageBox.Show(this,
-            UiText.Get("Limba se schimbă după repornire. Vrei să repornești PrintControl acum?"),
-            UiText.Get("Schimbă limba"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No));
-        if (choice == MessageBoxResult.Yes) RestartForLanguageChange();
+        var dialog = new LanguageRestartDialog(english) { Owner = this };
+        if (WithMeshDirectoryPaused(() => dialog.ShowDialog() == true)) RestartForLanguageChange();
     }
 
     private void RestartForLanguageChange()

@@ -20,7 +20,7 @@ PrintControl este o aplicație portabilă pentru administrarea imprimantelor în
 2. Alege **Acest PC** pentru imprimantele calculatorului curent. **Conexiuni → Explorează cu date demonstrative** deschide inventarul demonstrativ.
 3. Pentru instalare, curățare și repornirea serviciului, folosește **Conexiuni → Pornește ca administrator** dacă Windows cere elevare.
 
-În lista **Limba aplicației** din bara laterală, selectează **Română** sau **English**. Confirmă dacă vrei să repornești PrintControl acum. Dacă alegi să continui, limba nouă se aplică la următoarea pornire.
+În lista **Limba aplicației** din bara laterală, selectează **Română** sau **English**. Mesajul și butoanele apar în limba aleasă. Alege **Repornește acum** sau **Mai târziu**. Dacă amâni, limba se aplică la următoarea pornire.
 
 ## Documentație
 
