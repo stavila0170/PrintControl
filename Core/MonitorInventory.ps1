@@ -17,7 +17,10 @@
                 catch { if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) { $state = 'Running' } }
             }
         }
-        if ($state -ne 'Off' -and ![IO.File]::Exists((Join-Path $dir 'jobs-v2'))) { $state = 'Legacy' }
+        if ($state -ne 'Off' -and ![IO.File]::Exists((Join-Path $dir 'jobs-v3'))) {
+            if ([IO.File]::Exists((Join-Path $dir 'jobs-v2'))) { $state += 'V2' }
+            else { $state = 'Legacy' }
+        }
         $file = [IO.FileInfo]::new((Join-Path $data 'history.json'))
         if (!$file.Exists) { $prefix + $state + '::'; return }
         if ($file.Length -gt 81920 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid history' }

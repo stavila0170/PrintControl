@@ -46,7 +46,7 @@ public static partial class MeshCommandChannel
         var line = result.Split('\n').FirstOrDefault(value => value.StartsWith(marker, StringComparison.Ordinal));
         if (line is null) return null;
         var parts = line[marker.Length..].Trim().Split(':', 3);
-        if (parts.Length == 3 && parts[0] is "Off" or "Running" or "Waiting" or "Legacy")
+        if (parts.Length == 3 && parts[0] is "Off" or "Running" or "Waiting" or "Legacy" or "RunningV2" or "WaitingV2")
         {
             if (parts[2].Length == 0) return new(parts[0], 0, null);
             if (parts[2].Length <= 110000 && long.TryParse(parts[1], out var revision) && revision > 0)

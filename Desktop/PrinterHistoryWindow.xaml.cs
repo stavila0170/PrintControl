@@ -24,15 +24,16 @@ internal partial class PrinterHistoryWindow : Window
         Height = 575;
         MinHeight = 470;
         MonitorPanel.Visibility = Visibility.Visible;
-        _enabled = state is "Running" or "Waiting" or "Legacy";
-        UpgradeMonitor.Visibility = state == "Legacy" && configure is not null ? Visibility.Visible : Visibility.Collapsed;
-        MonitorToggle.Visibility = configure is not null && (state is "Running" or "Waiting" or "Off" or "Legacy")
+        var upgradeAvailable = state is "Legacy" or "RunningV2" or "WaitingV2";
+        _enabled = upgradeAvailable || state is "Running" or "Waiting";
+        UpgradeMonitor.Visibility = upgradeAvailable && configure is not null ? Visibility.Visible : Visibility.Collapsed;
+        MonitorToggle.Visibility = configure is not null && (_enabled || state == "Off")
             ? Visibility.Visible : Visibility.Collapsed;
         MonitorToggle.Content = UiText.Get(_enabled ? "Oprește monitorizarea" : "Activează monitorizarea");
         MonitorMessage.Text = UiText.Get(state switch
         {
-            "Running" => "Activă pentru cozile locale, inclusiv când PrintControl este închis.",
-            "Legacy" => "Actualizează monitorul pentru a înregistra durata și paginile lucrărilor.",
+            "Running" => "Monitorizarea este activă și include titlurile lucrărilor raportate de Windows.",
+            "Legacy" or "RunningV2" or "WaitingV2" => "Actualizează monitorul pentru a include titlurile documentelor și paginilor web.",
             "Waiting" => "Monitorul este instalat, dar nu a confirmat conectarea la Spooler. Reîmprospătează inventarul.",
             "Off" => "Oprită. Se păstrează istoricul colectat.",
             "Reconnect" => "Reconectează stația cu acces administrativ pentru a verifica monitorizarea.",
@@ -49,7 +50,7 @@ internal partial class PrinterHistoryWindow : Window
         var enable = !_enabled || sender == UpgradeMonitor;
         var question = !enable
             ? UiText.Format($"Oprești monitorizarea tuturor cozilor locale de pe {MachineLabel.Text}? Istoricul existent se păstrează.")
-            : UiText.Format($"Activezi monitorizarea pe {MachineLabel.Text} pentru toate cozile locale? Monitorul pornește acum și la pornirea Windows. Salvează imprimanta, starea, ora, ID-ul lucrării, durata și paginile raportate.");
+            : UiText.Format($"Activezi monitorizarea cu titluri pe {MachineLabel.Text} pentru toate cozile locale? Monitorul pornește acum și la pornirea Windows. Istoricul salvat pe stație și importat prin Mesh va include titlurile lucrărilor, care pot conține date sensibile.");
         if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _changing = true;
@@ -92,7 +93,8 @@ internal partial class PrinterHistoryWindow : Window
             HistoryGrid.ItemsSource = entries.Select(entry => new HistoryRow(
                 (entry.Partial ? "≤ " : "") + entry.ObservedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture),
                 UiText.Get(entry.Status), Printer.ColorForStatus(entry.Status), entry.Duration,
-                entry.Pages is > 0 ? entry.Pages.Value.ToString(CultureInfo.CurrentCulture) : "—")).ToArray();
+                entry.Pages is > 0 ? entry.Pages.Value.ToString(CultureInfo.CurrentCulture) : "—",
+                entry.JobId.HasValue ? entry.Document : null)).ToArray();
             EmptyMessage.Visibility = Visibility.Collapsed;
             HistoryGrid.Visibility = Visibility.Visible;
         }
@@ -103,5 +105,5 @@ internal partial class PrinterHistoryWindow : Window
         }
     }
 
-    private sealed record HistoryRow(string LocalTime, string Status, string Color, string Duration, string Pages);
+    private sealed record HistoryRow(string LocalTime, string Status, string Color, string Duration, string Pages, string? Document);
 }

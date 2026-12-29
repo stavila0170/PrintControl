@@ -41,10 +41,14 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
-### Lucrări de imprimare din versiunea 1.8.64
+### Lucrări de imprimare în 1.8.65
 
-Dacă ai activat monitorizarea cu 1.8.63, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
+Dacă ai activat monitorizarea cu 1.8.63 sau 1.8.64, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
 
 **Se imprimă** apare la semnalul de imprimare. O lucrare care doar așteaptă în coadă nu este suficientă. Pe stațiile Mesh monitorul înregistrează local, iar afișarea se actualizează la următoarea citire. Pe pagina Imprimante, intervalul obișnuit pentru o stație selectată este de 10 secunde, la care se adaugă timpul de răspuns. Lucrările scurte pot apărea doar în istoric.
 
-În **Istoric**, ora lucrării indică începutul observat. Durata acoperă intervalul până la terminarea raportată sau ieșirea din coadă. **≤** marchează lucrările observate după începere, pentru care durata lipsește. **Pagini imprimate** provine din contorul Windows. **—** indică informații indisponibile. **Trimisă imprimantei** și **Final neconfirmat** nu confirmă imprimarea fizică. Jurnalul include ID-ul lucrării, fără nume de document sau de utilizator.
+În **Istoric**, ora lucrării indică începutul observat. Durata acoperă intervalul până la terminarea raportată sau ieșirea din coadă. **≤** marchează lucrările observate după începere, pentru care durata lipsește. **Pagini imprimate** provine din contorul Windows. **—** indică informații indisponibile. **Trimisă imprimantei** și **Final neconfirmat** nu confirmă imprimarea fizică. Jurnalul include ID-ul lucrării.
+
+După **Pagini imprimate**, coloana **Document / pagină web** arată titlul pe care aplicația sau browserul îl trimite la imprimare. Ține cursorul pe celulă pentru a citi un titlu lung. Unele aplicații trimit un nume generic. Dacă titlul lipsește sau lucrarea este dintr-o versiune mai veche, apare **—**. PrintControl nu citește conținutul documentelor sau istoricul browserului.
+
+Titlurile pot conține informații sensibile. Monitorul actualizat le salvează pentru toate cozile stației și le transmite prin Mesh în istoricul operatorului. Activează această funcție doar pe stațiile unde ai permisiunea să înregistrezi titlurile.

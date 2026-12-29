@@ -6,7 +6,8 @@ using System.Text.Json;
 namespace PrintControl;
 
 internal sealed record PrinterHistoryEntry(DateTimeOffset ObservedAt, string Status,
-    uint? JobId = null, DateTimeOffset? FinishedAt = null, uint? Pages = null, bool Partial = false)
+    uint? JobId = null, DateTimeOffset? FinishedAt = null, uint? Pages = null, bool Partial = false,
+    string? Document = null)
 {
     internal string Duration => Partial || FinishedAt is not { } end || end < ObservedAt ? "—" :
         end - ObservedAt < TimeSpan.FromSeconds(1) ? "< 1 s" :
@@ -43,7 +44,8 @@ internal sealed class PrinterHistory(string directory)
         {
             var existing = histories.GetValueOrDefault(group.Key) ?? [];
             var combined = group.Select(item => new PrinterHistoryEntry(item.ObservedAt.ToUniversalTime(), item.Status,
-                    item.JobId, item.FinishedAt, item.Pages, item.Partial))
+                    item.JobId, item.FinishedAt, item.Pages, item.Partial,
+                    item.JobId.HasValue ? MonitorEvent.DocumentTitle(item.Document) : null))
                 .Concat(existing).OrderBy(item => item.ObservedAt).DistinctBy(item => (item.ObservedAt, item.JobId));
             List<PrinterHistoryEntry> merged = [];
             foreach (var entry in combined)

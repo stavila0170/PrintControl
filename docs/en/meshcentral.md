@@ -37,10 +37,14 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
-### Print jobs from version 1.8.64
+### Print jobs in 1.8.65
 
-If monitoring was enabled with 1.8.63, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
+If monitoring was enabled with 1.8.63 or 1.8.64, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
 
 **Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. On the Printers page the typical interval for a selected remote computer is 10 seconds plus response time. Short jobs may appear only in history.
 
-A job's time is its observed start. Duration runs until reported completion or departure from the queue. **≤** marks jobs already underway when observed, with no duration shown. **Pages printed** uses the Windows counter. **—** means data is unavailable. **Sent to printer** and **Completion unconfirmed** do not confirm physical output. The journal includes the job ID and excludes document and user names.
+A job's time is its observed start. Duration runs until reported completion or departure from the queue. **≤** marks jobs already underway when observed, with no duration shown. **Pages printed** uses the Windows counter. **—** means data is unavailable. **Sent to printer** and **Completion unconfirmed** do not confirm physical output. The journal includes the job ID.
+
+The **Document / web page** column after **Pages printed** shows the job title supplied by the application or browser. Hover over a cell to read a long title. Some apps send a generic name. Older jobs and jobs without a title show **—**. PrintControl does not read document contents or browser history.
+
+Titles may contain sensitive information. The updated monitor saves them for all queues on that computer and imports them into PrintControl history through Mesh. Enable this feature only where you have permission to record titles.

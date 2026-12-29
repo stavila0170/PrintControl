@@ -49,8 +49,9 @@ internal static class HistoryChecks
                 (printer with { Status = "PaperOut, Printing" }).DisplayStatus == "Fără hârtie" &&
                 (printer with { JobCount = 3, Status = "Busy" }).DisplayStatus != "Se imprimă", "status priority");
             var jobs = new PrintControl.StatusMonitor.Jobs();
-            Check(jobs.Apply([new(1, queue, 8)], start).Length == 0, "spooling is not printing");
-            var started = jobs.Apply([new(1, Flags: 16), new(2, queue, 16)], start.AddSeconds(1));
+            const string browserTitle = "Anunțuri – Primărie | Portal";
+            Check(jobs.Apply([new(1, queue, 8, Document: browserTitle)], start).Length == 0, "spooling is not printing");
+            var started = jobs.Apply([new(1, Flags: 16), new(2, queue, 16, Document: "Raport.pdf")], start.AddSeconds(1));
             Check(started.Length == 2 && started.All(e => e.Status == "Se imprimă"), "two jobs");
             var jobJournal = new Journal(Path.Combine(folder, "jobs.json"));
             jobJournal.Observe([(queue, 0)], start, started);
@@ -64,8 +65,22 @@ internal static class HistoryChecks
             for (var repeat = 0; repeat < 2; repeat++) store.Record("jobs", [], DateTimeOffset.UtcNow, imported);
             var records = store.Read("jobs", queue);
             Check(records.Length == 3 && records[0].Status == "Gata" &&
-                records.Single(e => e.JobId == 1) is { Duration: "00:00:07", Pages: 3 } &&
-                records.Single(e => e.JobId == 2).Pages is null, "final row replaces start and replays once");
+                records.Single(e => e.JobId == 1) is { Duration: "00:00:07", Pages: 3, Document: browserTitle } &&
+                records.Single(e => e.JobId == 2) is { Pages: null, Document: "Raport.pdf" } &&
+                records[0].Document is null, "job titles survive completion, removal and replay");
+            var replay = "marker:Running:99:" + Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, "jobs.json")));
+            var received = (MonitorSnapshot)Invoke("ReadMonitor", replay, "marker:")!;
+            Check(received.Entries!.Single(e => e.JobId == 1).Document == browserTitle, "mesh wire title");
+            Check(MonitorEvent.DocumentTitle(@"C:\files\Dosar\Declarație.docx") == "Declarație.docx" &&
+                MonitorEvent.DocumentTitle("https://example.org/?s=private") is null &&
+                MonitorEvent.DocumentTitle("A\tB\nC") == "A B C" &&
+                MonitorEvent.DocumentTitle(new string('x', 300))?.Length == 256, "safe display title");
+            var oldEntry = JsonSerializer.Deserialize<PrinterHistoryEntry>("""{"ObservedAt":"2026-01-01T00:00:00Z","JobId":7,"Status":"Imprimată"}""");
+            Check(oldEntry is { Document: null, JobId: 7 }, "legacy history without a document");
+            Check(jobs.Apply([new(1, queue, 16)], start.AddSeconds(11)).Single().Document is null, "no title from reused id");
+            jobs.Apply([new(1, Flags: 128)], start.AddSeconds(12));
+            Check(jobs.Apply([new(1, Document: "late.pdf")], start.AddSeconds(13)).Single() is
+                { Status: "Imprimată", Document: "late.pdf" }, "late title");
             var partial = jobs.Apply([new(12, queue, 16)], start, snapshot: true, initial: true);
             Check(partial.Single().Partial, "no fabricated start");
             var sent = jobs.Apply([new(12, Flags: 4096, Pages: 0)], start.AddSeconds(1));

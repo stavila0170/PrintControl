@@ -1,6 +1,7 @@
 namespace PrintControl.StatusMonitor;
 
-internal sealed record JobDelta(uint Id, string? Printer = null, uint? Flags = null, uint? Pages = null);
+internal sealed record JobDelta(uint Id, string? Printer = null, uint? Flags = null, uint? Pages = null,
+    string? Document = null);
 
 internal sealed class Jobs
 {
@@ -10,7 +11,7 @@ internal sealed class Jobs
     private readonly Dictionary<uint, MonitorEvent> _ended = [];
     internal string[] Active => _active.Values.Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-    // Notifications are sparse. Keep only queue, job ID, state and driver-reported pages.
+    // A job's title can arrive before its first printing signal or after its page counter.
     internal MonitorEvent[] Apply(JobDelta[] updates, DateTimeOffset now, bool snapshot = false, bool initial = false)
     {
         Dictionary<uint, MonitorEvent> changed = [];
@@ -21,7 +22,8 @@ internal sealed class Jobs
             {
                 Printer = update.Printer ?? old?.Printer,
                 Flags = update.Flags ?? old?.Flags,
-                Pages = update.Pages ?? old?.Pages
+                Pages = update.Pages ?? old?.Pages,
+                Document = update.Document ?? old?.Document
             };
             _known[job.Id] = job;
             if (string.IsNullOrWhiteSpace(job.Printer) || job.Flags is not uint flags) continue;
@@ -32,6 +34,7 @@ internal sealed class Jobs
                 {
                     var final = ended with
                     {
+                        Document = job.Document ?? ended.Document,
                         Pages = job.Pages > (ended.Pages ?? 0) ? job.Pages : ended.Pages,
                         Status = (flags & Printed) != 0 ? "Imprimată" : ended.Status
                     };
@@ -51,6 +54,7 @@ internal sealed class Jobs
             }
             var entry = previous ?? new MonitorEvent(job.Printer, now, "Se imprimă")
                 { JobId = job.Id, Partial = initial || finished };
+            if (job.Document is not null && entry.Document != job.Document) entry = entry with { Document = job.Document };
             if (job.Pages is > 0 && job.Pages > (entry.Pages ?? 0)) entry = entry with { Pages = job.Pages };
             if (finished)
             {
