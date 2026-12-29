@@ -38,14 +38,44 @@ public partial class MainWindow
         void Publish(MonitorEvent[] changes, string[] active) => Dispatcher.InvokeAsync(() =>
         {
             if (token.IsCancellationRequested || _drainingPrinterHistory) return;
-            _local.Printing = active.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var inventory = _inventories.GetValueOrDefault(_local) ??
+                new Inventory(Environment.MachineName, "", false, "", [], [], [], []);
+            changes = HistoryQueue.Resolve(inventory, changes);
+            _local.Printing = active.Select(name => HistoryQueue.Resolve(inventory, name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             ObserveCompletions(_local, changes);
             if (changes.Length > 0)
-                QueuePrinterHistory(_local, _inventories.GetValueOrDefault(_local) ??
-                    new Inventory(Environment.MachineName, "", false, "", [], [], [], []),
-                    DateTimeOffset.Now, includeLive: false, localEvents: changes);
+                QueuePrinterHistory(_local, inventory, DateTimeOffset.Now, includeLive: false, localEvents: changes);
             if (InventoryPageOpen && (_target == _local || AllPrinters.IsChecked == true)) ApplyFilter();
         }, System.Windows.Threading.DispatcherPriority.Normal, token);
+    }
+
+    private async Task<string> SendTestPageAsync(PrinterRow row, Func<Task<string>> send)
+    {
+        var profile = row.Profile;
+        var name = row.Printer.Name;
+        var requested = DateTimeOffset.UtcNow;
+        var inventory = new Inventory(row.Machine, "", false, "", [], [], [], []);
+        void Record(string state)
+        {
+            // Both stages update the same command, independently of Windows job notifications.
+            QueuePrinterHistory(profile, inventory, DateTimeOffset.Now, includeLive: false,
+                localEvents: [new MonitorEvent(name, requested, state)]);
+            var until = Environment.TickCount64 + RecentPrints.DurationMs;
+            profile.TestNotice = (name, state, until);
+            ApplyFilter();
+            _ = ExpireCompletionsAsync(profile, until);
+        }
+
+        Record(TestPage.Requested);
+        string result;
+        try { result = await send(); }
+        catch
+        {
+            Record(TestPage.Unconfirmed);
+            throw;
+        }
+        Record(TestPage.Sent);
+        return result;
     }
 
     private void ObserveCompletions(Profile profile, MonitorEvent[]? events)
@@ -83,7 +113,7 @@ public partial class MainWindow
         MeshCentralTarget? source = null, MonitorEvent[]? localEvents = null)
     {
         var mesh = source ?? profile.Target as MeshCentralTarget;
-        var snapshot = mesh is null ? null : inventory.Monitor;
+        var snapshot = mesh is null || localEvents is not null ? null : inventory.Monitor;
         var changes = localEvents ?? snapshot?.Entries;
         if (_drainingPrinterHistory || profile == _demo || inventory.Printers.Length == 0 && changes is null) return;
         var station = HistoryStation(profile, inventory.Machine);

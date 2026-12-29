@@ -39,6 +39,33 @@ internal static class HistoryChecks
             for (var i = 0; i < 2; i++) store.Record("pc", [printer], start.AddSeconds(8), result.Entries);
             Check(store.Read("pc", queue).Select(e => e.Status).SequenceEqual(["Gata", "Blocaj hârtie", "Gata"]), "replay");
             Check(store.Read("pc2", queue).Length == 0, "isolation");
+            var hosted = new Inventory("TEST-HOST", "", true, "Running",
+                [printer with { Shared = true, ShareName = "Queue-1" }], [], [], []);
+            Check(HistoryQueue.Resolve(hosted, @"\\test-host\Queue-1") == queue &&
+                HistoryQueue.Resolve(hosted, @"\\OTHER\Queue-1") == @"\\OTHER\Queue-1", "resolve only this host");
+            var ambiguous = hosted with { Printers = [.. hosted.Printers, printer with { Name = "Queue-1" }] };
+            Check(HistoryQueue.Resolve(ambiguous, @"\\TEST-HOST\Queue-1") == @"\\TEST-HOST\Queue-1", "ambiguous share");
+            store.Record("test-page", [printer], start);
+            var test = new MonitorEvent(queue, start.AddSeconds(1), TestPage.Requested);
+            store.Record("test-page", [], start.AddSeconds(1), [test]);
+            store.Record("test-page", [], start.AddSeconds(2), [test with { Status = TestPage.Sent }]);
+            store.Record("test-page", [printer], start.AddSeconds(3));
+            var reopened = new PrinterHistory(folder).Read("test-page", queue);
+            Check(reopened.Length == 2 && reopened[0] is { Status: TestPage.Sent, Pages: null,
+                JobId: null, FinishedAt: null } && reopened[1].Status == "Gata", "test survives without job events");
+            store.Record("test-page", [], start.AddSeconds(4),
+                [test with { ObservedAt = start.AddSeconds(4), Status = TestPage.Sent }]);
+            store.Record("test-page", [], start.AddSeconds(5),
+                [test with { ObservedAt = start.AddSeconds(5), Status = TestPage.Unconfirmed }]);
+            var printed = test with { Status = "Imprimată", JobId = 77, Pages = 1, FinishedAt = start.AddSeconds(3) };
+            store.Record("test-page", [], start.AddSeconds(6), [printed]);
+            var attempts = store.Read("test-page", queue);
+            Check(attempts.Length == 5 && attempts.Count(t => t.Status == TestPage.Sent) == 2 &&
+                attempts[0].Status == TestPage.Unconfirmed && attempts.Single(t => t.JobId.HasValue).Pages == 1,
+                "consecutive tests stay distinct from Windows confirmation and failure");
+            var testStatus = new RecentPrints();
+            Check(!testStatus.Observe([test with { Status = TestPage.Sent }], [], [printer], false, 0) &&
+                !testStatus.Visible(queue, 1), "test command alone never confirms printing");
             journal = new Journal(path);
             for (var i = 0; i < 210; i++) journal.Observe([(queue, (uint)(i % 2 == 0 ? 16 : 0))], start.AddSeconds(10+i));
             var events = JsonSerializer.Deserialize<MonitorEvent[]>(File.ReadAllBytes(path))!;

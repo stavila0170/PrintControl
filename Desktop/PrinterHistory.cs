@@ -5,6 +5,38 @@ using System.Text.Json;
 
 namespace PrintControl;
 
+// The spooler can identify a hosted queue by its UNC share instead of its Windows display name.
+internal static class HistoryQueue
+{
+    internal static string Resolve(Inventory inventory, string name)
+    {
+        if (!name.StartsWith(@"\\", StringComparison.Ordinal)) return name;
+        var prefix = $@"\\{inventory.Machine}\";
+        if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            inventory.Printers.Any(p => name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) return name;
+        var suffix = name[prefix.Length..];
+        var matches = inventory.Printers.Where(p => suffix.Equals(p.Name, StringComparison.OrdinalIgnoreCase) ||
+            p.Shared && suffix.Equals(p.ShareName, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0].Name : name;
+    }
+
+    internal static MonitorEvent[] Resolve(Inventory inventory, MonitorEvent[] entries) =>
+        entries.Select(entry =>
+        {
+            var name = Resolve(inventory, entry.Name);
+            return name != entry.Name ? entry with { Name = name } : entry;
+        }).ToArray();
+}
+
+internal static class TestPage
+{
+    internal const string Requested = "Test solicitat";
+    internal const string Sent = "Test trimis";
+    internal const string Unconfirmed = "Test neconfirmat";
+    internal static bool IsCommand(string status) => status is Requested or Sent or Unconfirmed;
+    internal static string Color(string status) => status == Unconfirmed ? "#A64920" : "#1A5786";
+}
+
 // One instance per station. Mesh returns a whole journal on change, local notifications are deltas.
 internal sealed class RecentPrints
 {
@@ -94,10 +126,12 @@ internal sealed class PrinterHistory(string directory)
             var combined = group.Select(item => new PrinterHistoryEntry(item.ObservedAt.ToUniversalTime(), item.Status,
                     item.JobId, item.FinishedAt, item.Pages, item.Partial,
                     item.JobId.HasValue ? MonitorEvent.DocumentTitle(item.Document) : null))
-                .Concat(existing).OrderBy(item => item.ObservedAt).DistinctBy(item => (item.ObservedAt, item.JobId));
+                .Concat(existing).OrderBy(item => item.ObservedAt)
+                .DistinctBy(item => (item.ObservedAt, item.JobId, TestPage.IsCommand(item.Status)));
             List<PrinterHistoryEntry> merged = [];
             foreach (var entry in combined)
-                if (entry.JobId.HasValue || merged.Count == 0 || merged[^1].Status != entry.Status) merged.Add(entry);
+                if (entry.JobId.HasValue || TestPage.IsCommand(entry.Status) ||
+                    merged.Count == 0 || merged[^1].Status != entry.Status) merged.Add(entry);
             if (merged.Count > EntriesPerPrinter) merged.RemoveRange(0, merged.Count - EntriesPerPrinter);
             if (existing.SequenceEqual(merged)) continue;
             histories[group.Key] = merged;
@@ -122,8 +156,9 @@ internal sealed class PrinterHistory(string directory)
         finally { File.Delete(temporary); }
 
         bool IsChange(Dictionary<string, List<PrinterHistoryEntry>> snapshot, (string Name, string Status) observation) =>
-            !snapshot.TryGetValue(observation.Name, out var entries) || entries.Count == 0 ||
-            (observedAt > entries[^1].ObservedAt && observation.Status != entries[^1].Status);
+            !snapshot.TryGetValue(observation.Name, out var entries) ||
+            entries.FindLast(entry => !TestPage.IsCommand(entry.Status)) is not { } last ||
+            (observedAt > last.ObservedAt && observation.Status != last.Status);
     }
 
     internal PrinterHistoryEntry[] Read(string station, string printer) =>
@@ -131,7 +166,7 @@ internal sealed class PrinterHistory(string directory)
 
     internal static bool IsStorageError(Exception exception) => exception is IOException or UnauthorizedAccessException or JsonException;
 
-    private static bool IsTracked(string status) => status is "Gata" or "Deconectată" or "Fără hârtie" or
+    private static bool IsTracked(string status) => TestPage.IsCommand(status) || status is "Gata" or "Deconectată" or "Fără hârtie" or
         "Blocaj hârtie" or "Eroare" or "Capac deschis" or "Fără toner" or "Toner scăzut" or "În pauză" or
         "Se imprimă" or "Imprimată" or "Trimisă imprimantei" or "Final neconfirmat";
 

@@ -41,11 +41,13 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
-### Lucrări de imprimare în 1.8.67
+### Lucrări de imprimare în 1.8.68
 
 Dacă ai activat monitorizarea cu 1.8.63 sau 1.8.64, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
 
 **Se imprimă** apare la semnalul de imprimare. O lucrare care doar așteaptă în coadă nu este suficientă. Pe stațiile Mesh monitorul înregistrează local, iar afișarea se actualizează la următoarea citire. Cât timp pagina **Imprimante** este vizibilă, PrintControl verifică stația remote selectată la fiecare 2 secunde. Dacă încă așteaptă răspunsul, sare peste următoarea verificare. La minimizare sau la schimbarea paginii, verificările periodice se opresc. **Acest PC** păstrează intervalul de 3 secunde, iar **Toate calculatoarele** pe cel de 10 secunde. La conectare, la selectarea stației și la reîmprospătarea manuală prin Mesh, limita de așteptare este de 15 secunde.
+
+Când apeși **Printează pagină de test** în PrintControl, istoricul de pe PC-ul operatorului adaugă o singură înregistrare **Pagină de test · PrintControl** pentru fiecare apăsare. **Test solicitat** devine **Test trimis** dacă operația a fost acceptată sau **Test neconfirmat** dacă a apărut o eroare. Pe o coadă disponibilă, rezultatul se vede timp de 5 secunde. Dacă Windows raportează lucrarea, o vezi separat cu datele disponibile. O comandă acceptată nu confirmă imprimarea fizică. Nu este necesară reinstalarea kitului.
 
 **Imprimare finalizată** apare cu verde timp de 5 secunde în coloana **Stare** și în detaliile imprimantei când Windows confirmă lucrarea și coada revine la **Gata**. Mesajul poate apărea și pentru o lucrare începută și terminată între două citiri. O nouă imprimare sau o eroare are prioritate. Confirmarea provine din Windows și nu garantează ieșirea fizică a hârtiei.
 

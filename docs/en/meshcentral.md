@@ -37,11 +37,13 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
-### Print jobs in 1.8.67
+### Print jobs in 1.8.68
 
 If monitoring was enabled with 1.8.63 or 1.8.64, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
 
 **Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. While the **Printers** page is visible, PrintControl checks the selected remote computer every 2 seconds. It skips a check if the previous one is still running. Switching pages or minimizing the window pauses these checks. **This PC** keeps its 3-second interval and **All computers** keeps its 10-second interval. Connecting through Mesh, selecting a Mesh computer or refreshing it manually allows up to 15 seconds for the inventory to arrive.
+
+Each time you request a test page from PrintControl, the operator PC saves a **Test page · PrintControl** entry. **Test requested** changes to **Test sent** if the command was accepted or **Test unconfirmed** if it failed. The result is visible for 5 seconds when the queue is ready. Windows job details appear separately when available. An accepted command does not confirm physical output. No kit reinstall is required.
 
 **Printing completed** appears in green for 5 seconds in the **Status** column and printer details when Windows confirms a job and the queue returns to **Ready**. This includes jobs that start and finish between refreshes. A new print job or an error takes priority. Windows confirmation does not guarantee physical output.
 

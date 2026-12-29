@@ -92,9 +92,9 @@ internal partial class PrinterHistoryWindow : Window
             }
             HistoryGrid.ItemsSource = entries.Select(entry => new HistoryRow(
                 (entry.Partial ? "≤ " : "") + entry.ObservedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture),
-                UiText.Get(entry.Status), Printer.ColorForStatus(entry.Status), entry.Duration,
+                UiText.Get(entry.Status), TestPage.IsCommand(entry.Status) ? TestPage.Color(entry.Status) : Printer.ColorForStatus(entry.Status), entry.Duration,
                 entry.Pages is > 0 ? entry.Pages.Value.ToString(CultureInfo.CurrentCulture) : "—",
-                entry.JobId.HasValue ? entry.Document : null)).ToArray();
+                TestPage.IsCommand(entry.Status) ? UiText.Get("Pagină de test · PrintControl") : entry.Document)).ToArray();
             EmptyMessage.Visibility = Visibility.Collapsed;
             HistoryGrid.Visibility = Visibility.Visible;
         }

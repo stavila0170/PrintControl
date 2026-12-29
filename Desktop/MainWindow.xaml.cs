@@ -431,6 +431,8 @@ public partial class MainWindow : Window
 
     private bool RecordInventory(Profile profile, Inventory inventory, bool automatic = false, bool observed = true)
     {
+        if (inventory.Monitor is { Entries: { Length: > 0 } journal } snapshot)
+            inventory = inventory with { Monitor = snapshot with { Entries = HistoryQueue.Resolve(inventory, journal) } };
         var previous = _inventories.GetValueOrDefault(profile);
         var sessionsChanged = inventory.ActiveUsers is { } users &&
             (previous?.ActiveUsers is not { } previousUsers ||
@@ -694,7 +696,8 @@ public partial class MainWindow : Window
                 ? printer with { Status = printer.Status + ", Printing" } : printer;
             var completed = savedAt is null && profile.RecentPrints.Visible(printer.Name, Environment.TickCount64)
                 && display.DisplayStatus == "Gata";
-            yield return new PrinterRow(profile, display, machine, savedAt, users, Completed: completed);
+            var test = savedAt is null && !completed && display.DisplayStatus == "Gata" ? profile.TestState(printer.Name) : null;
+            yield return new PrinterRow(profile, display, machine, savedAt, users, Completed: completed, TestState: test);
         }
         var known = printers.Select(printer => printer.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var connections = registrations ?? [];
@@ -709,7 +712,8 @@ public partial class MainWindow : Window
                 known.Contains(connection[..(connection.LastIndexOf('\\') + 1)] + queue)) continue;
             var registration = new Printer(connection, "", "", "Unknown", null, false, false, false, null);
             yield return new PrinterRow(profile, registration, machine, savedAt, users, RegistrationOnly: true,
-                Activation: activation, RemovalNotice: removal);
+                Activation: activation, RemovalNotice: removal,
+                TestState: activation?.Confirmed == true && removal is null ? profile.TestState(connection) : null);
         }
     }
 
@@ -843,7 +847,7 @@ public partial class MainWindow : Window
         AddLine(row.Users is { Count: > 1 } ? "Utilizatori conectați" : "Utilizator conectat", row.UserLabel);
         if (row.SavedAt is { } readAt) AddLine("Ultima citire", readAt.LocalDateTime.ToString("g"));
         AddLine(null, row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue);
-        AddLine("Stare", row.RegistrationOnly || row.Completed ? row.DisplayStatus : UiText.Get(printer.DisplayStatus), stateColor);
+        AddLine("Stare", row.SavedAt is null || row.RegistrationOnly ? row.DisplayStatus : UiText.Get(printer.DisplayStatus), stateColor);
         AddLine("Driver", printer.Driver);
         AddLine("Port", printer.Port);
         if (printer.Default) AddLine(null, UiText.Get("Imprimantă implicită"));
@@ -885,16 +889,25 @@ public partial class MainWindow : Window
         {
             var row = PrinterGrid.SelectedItem as PrinterRow;
             var inSession = CanManageSharedPrinterSession(row);
-            if (op == "test" && _target == _local && !inSession)
+            if (op == "test")
             {
-                var printer = SelectedPrinter();
-                await RunPrintUiAsync("/k", printer.Name);
-                SetStatus(UiText.Get("Comanda pentru pagina de test a fost transmisă către Windows. Verifică lucrările din coadă."));
+                var printer = inSession ? row!.Printer : SelectedPrinter();
+                var message = await SendTestPageAsync(row!, async () =>
+                {
+                    if (_target == _local && !inSession)
+                    {
+                        await RunPrintUiAsync("/k", printer.Name);
+                        return UiText.Get("Comanda pentru pagina de test a fost transmisă către Windows. Verifică lucrările din coadă.");
+                    }
+                    var test = inSession ? SharedSessionRequest(row!, SharedPrinting.SessionTest) : new PrintRequest("test", printer.Name);
+                    return string.Join(" ", (await RequestAsync<Output>(test)).Lines);
+                });
+                SetStatus(message);
+                if (!inSession && _target != _local && _target.Target is not TerminalTarget) RequestInventoryRefresh();
                 return;
             }
             var request = inSession ? SharedSessionRequest(row!, op switch
             {
-                "test" => SharedPrinting.SessionTest,
                 "pause" => SharedPrinting.SessionPause,
                 "resume" => SharedPrinting.SessionResume,
                 _ => throw new InvalidOperationException(UiText.Get("Comanda pentru coada partajată nu este disponibilă."))
@@ -2167,6 +2180,9 @@ public partial class MainWindow : Window
         public string? PortalSyncIssue { get; set; }
         public HashSet<string> Printing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public RecentPrints RecentPrints { get; } = new();
+        public (string Name, string State, long Until)? TestNotice { get; set; }
+        public string? TestState(string name) => TestNotice is { } notice && notice.Until > Environment.TickCount64 &&
+            StringComparer.OrdinalIgnoreCase.Equals(name, notice.Name) ? notice.State : null;
         public DateTimeOffset? LastInventoryReadAt { get; set; }
         public (DateTimeOffset RetryAt, string Reason)? InventoryRefreshFailure { get; set; }
         public Dictionary<string, PrinterActivationNotice> SharedPrinterActivations { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -2180,17 +2196,19 @@ public partial class MainWindow : Window
 
     private sealed record PrinterRow(Profile Profile, Printer Printer, string Machine, DateTimeOffset? SavedAt,
         (string Names, int Count)? Users = null, bool RegistrationOnly = false, PrinterActivationNotice? Activation = null,
-        string? RemovalNotice = null, bool Completed = false)
+        string? RemovalNotice = null, bool Completed = false, string? TestState = null)
     {
         public string UserLabel => Users switch { null => UiText.Get("Necunoscut"), (_, 0) => UiText.Get("Niciunul"), (var names, _) => names };
-        public string DisplayStatus => RegistrationOnly ? RemovalNotice is not null ? UiText.Get("Eliminare incompletă") :
+        public string DisplayStatus => TestState is not null ? UiText.Get(TestState) :
+            RegistrationOnly ? RemovalNotice is not null ? UiText.Get("Eliminare incompletă") :
             Activation?.Confirmed == true ? UiText.Get("Activare confirmată") :
             SavedAt is not null && Profile.Portal?.SharedPrinterConfirmations?.ContainsKey(Printer.Name) == true
                 ? UiText.Get("Activare confirmată anterior") : UiText.Get("Conexiune înregistrată") :
             Completed ? UiText.Get("Imprimare finalizată") :
             SavedAt is null ? UiText.Get(Printer.DisplayStatus) :
             Profile.InventoryRefreshFailure is null ? UiText.Get("Inventar salvat") : UiText.Get("Ultima citire");
-        public string StateColor => RemovalNotice is not null ? "#A64920" : SavedAt is not null ? "#66758C" :
+        public string StateColor => TestState is not null ? TestPage.Color(TestState) :
+            RemovalNotice is not null ? "#A64920" : SavedAt is not null ? "#66758C" :
             Completed || RegistrationOnly && Activation?.Confirmed == true ? "#14785C" : Printer.StateColor;
         public string JobLabel => SavedAt is null ? Printer.JobLabel : "—";
     }
