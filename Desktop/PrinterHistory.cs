@@ -5,6 +5,54 @@ using System.Text.Json;
 
 namespace PrintControl;
 
+// One instance per station. Mesh returns a whole journal on change, local notifications are deltas.
+internal sealed class RecentPrints
+{
+    internal const int DurationMs = 5000;
+    private readonly Dictionary<string, DateTimeOffset> _latest = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _visible = new(StringComparer.OrdinalIgnoreCase);
+    private long? _lastMeshRead;
+
+    internal bool Observe(MonitorEvent[]? events, HashSet<string> active, Printer[] printers, bool mesh, long now)
+    {
+        // Establish a baseline on first import and after a long gap, independent of remote clock skew.
+        var live = !mesh || _lastMeshRead is long last && now - last <= 30_000;
+        if (mesh) _lastMeshRead = now;
+        foreach (var item in events ?? [])
+        {
+            if (item is not { JobId: not null, Status: "Imprimată", FinishedAt: { } finished }) continue;
+            if (_latest.TryGetValue(item.Name, out var previous) && previous >= finished) continue;
+            _latest[item.Name] = finished;
+            if (live) _pending[item.Name] = now + 15_000;
+        }
+        foreach (var name in active)
+        {
+            _pending.Remove(name);
+            _visible.Remove(name);
+        }
+        if (_pending.Count == 0 && _visible.Count == 0) return false;
+        var changed = false;
+        foreach (var printer in printers)
+        {
+            var name = printer.Name;
+            if (!_pending.ContainsKey(name) && !_visible.ContainsKey(name)) continue;
+            var status = printer.DisplayStatus;
+            if (status != "Gata" || _visible.GetValueOrDefault(name) <= now) _visible.Remove(name);
+            // The previous inventory can still say Printing when the job-end notification arrives.
+            if (status is "Se imprimă" or "În lucru") continue;
+            if (_pending.Remove(name, out var deadline) && deadline > now && status == "Gata")
+            {
+                _visible[name] = now + DurationMs;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    internal bool Visible(string name, long now) => _visible.GetValueOrDefault(name) > now;
+}
+
 internal sealed record PrinterHistoryEntry(DateTimeOffset ObservedAt, string Status,
     uint? JobId = null, DateTimeOffset? FinishedAt = null, uint? Pages = null, bool Partial = false,
     string? Document = null)

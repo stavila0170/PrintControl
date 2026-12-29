@@ -39,12 +39,35 @@ public partial class MainWindow
         {
             if (token.IsCancellationRequested || _drainingPrinterHistory) return;
             _local.Printing = active.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            ObserveCompletions(_local, changes);
             if (changes.Length > 0)
                 QueuePrinterHistory(_local, _inventories.GetValueOrDefault(_local) ??
                     new Inventory(Environment.MachineName, "", false, "", [], [], [], []),
                     DateTimeOffset.Now, includeLive: false, localEvents: changes);
             if (InventoryPageOpen && (_target == _local || AllPrinters.IsChecked == true)) ApplyFilter();
         }, System.Windows.Threading.DispatcherPriority.Normal, token);
+    }
+
+    private void ObserveCompletions(Profile profile, MonitorEvent[]? events)
+    {
+        var now = Environment.TickCount64;
+        var printers = _inventories.GetValueOrDefault(profile)?.Printers ?? [];
+        if (profile.RecentPrints.Observe(events, profile.Printing, printers, profile != _local, now))
+            _ = ExpireCompletionsAsync(profile, now + RecentPrints.DurationMs);
+    }
+
+    private async Task ExpireCompletionsAsync(Profile profile, long until)
+    {
+        try
+        {
+            long remaining;
+            while ((remaining = until - Environment.TickCount64) > 0)
+                await Task.Delay((int)remaining, _windowLifetime.Token);
+        }
+        catch (OperationCanceledException) { return; }
+        // Re-render only. Expiration must never initiate an inventory read.
+        if (!_windowLifetime.IsCancellationRequested && (_target == profile || AllPrinters.IsChecked == true))
+            ApplyFilter();
     }
 
     private string HistoryStation(Profile profile, string machine)

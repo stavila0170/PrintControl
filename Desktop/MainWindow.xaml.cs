@@ -454,7 +454,10 @@ public partial class MainWindow : Window
             else if (inventory.Monitor.Entries is { } events)
                 profile.Printing = events.Where(item => item.JobId.HasValue && item.Status == "Se imprimă")
                     .Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (observed && inventory.Monitor is { State: "Running" or "RunningV2" } monitor)
+                ObserveCompletions(profile, monitor.Entries);
         }
+        else if (observed && profile == _local) ObserveCompletions(profile, null);
         profile.InventoryRefreshFailure = null;
         var readable = HasPrinterInventory(inventory);
         var readAt = DateTimeOffset.Now;
@@ -689,7 +692,9 @@ public partial class MainWindow : Window
         {
             var display = savedAt is null && profile.Printing.Contains(printer.Name)
                 ? printer with { Status = printer.Status + ", Printing" } : printer;
-            yield return new PrinterRow(profile, display, machine, savedAt, users);
+            var completed = savedAt is null && profile.RecentPrints.Visible(printer.Name, Environment.TickCount64)
+                && display.DisplayStatus == "Gata";
+            yield return new PrinterRow(profile, display, machine, savedAt, users, Completed: completed);
         }
         var known = printers.Select(printer => printer.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var connections = registrations ?? [];
@@ -838,7 +843,7 @@ public partial class MainWindow : Window
         AddLine(row.Users is { Count: > 1 } ? "Utilizatori conectați" : "Utilizator conectat", row.UserLabel);
         if (row.SavedAt is { } readAt) AddLine("Ultima citire", readAt.LocalDateTime.ToString("g"));
         AddLine(null, row.Profile.InventoryRefreshFailure?.Reason ?? row.Profile.PortalSyncIssue);
-        AddLine("Stare", row.RegistrationOnly ? row.DisplayStatus : UiText.Get(printer.DisplayStatus), stateColor);
+        AddLine("Stare", row.RegistrationOnly || row.Completed ? row.DisplayStatus : UiText.Get(printer.DisplayStatus), stateColor);
         AddLine("Driver", printer.Driver);
         AddLine("Port", printer.Port);
         if (printer.Default) AddLine(null, UiText.Get("Imprimantă implicită"));
@@ -2161,6 +2166,7 @@ public partial class MainWindow : Window
         public event PropertyChangedEventHandler? PropertyChanged;
         public string? PortalSyncIssue { get; set; }
         public HashSet<string> Printing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public RecentPrints RecentPrints { get; } = new();
         public DateTimeOffset? LastInventoryReadAt { get; set; }
         public (DateTimeOffset RetryAt, string Reason)? InventoryRefreshFailure { get; set; }
         public Dictionary<string, PrinterActivationNotice> SharedPrinterActivations { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -2174,17 +2180,18 @@ public partial class MainWindow : Window
 
     private sealed record PrinterRow(Profile Profile, Printer Printer, string Machine, DateTimeOffset? SavedAt,
         (string Names, int Count)? Users = null, bool RegistrationOnly = false, PrinterActivationNotice? Activation = null,
-        string? RemovalNotice = null)
+        string? RemovalNotice = null, bool Completed = false)
     {
         public string UserLabel => Users switch { null => UiText.Get("Necunoscut"), (_, 0) => UiText.Get("Niciunul"), (var names, _) => names };
         public string DisplayStatus => RegistrationOnly ? RemovalNotice is not null ? UiText.Get("Eliminare incompletă") :
             Activation?.Confirmed == true ? UiText.Get("Activare confirmată") :
             SavedAt is not null && Profile.Portal?.SharedPrinterConfirmations?.ContainsKey(Printer.Name) == true
                 ? UiText.Get("Activare confirmată anterior") : UiText.Get("Conexiune înregistrată") :
+            Completed ? UiText.Get("Imprimare finalizată") :
             SavedAt is null ? UiText.Get(Printer.DisplayStatus) :
             Profile.InventoryRefreshFailure is null ? UiText.Get("Inventar salvat") : UiText.Get("Ultima citire");
         public string StateColor => RemovalNotice is not null ? "#A64920" : SavedAt is not null ? "#66758C" :
-            RegistrationOnly && Activation?.Confirmed == true ? "#14785C" : Printer.StateColor;
+            Completed || RegistrationOnly && Activation?.Confirmed == true ? "#14785C" : Printer.StateColor;
         public string JobLabel => SavedAt is null ? Printer.JobLabel : "—";
     }
 }

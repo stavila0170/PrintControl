@@ -216,7 +216,7 @@
                                                 </Style>
                                             </DataGridTextColumn.ElementStyle>
                                         </DataGridTextColumn>
-                                        <DataGridTemplateColumn Header="{loc:UiLabel Source='Stare'}" Width="1.1*" MinWidth="93">
+                                        <DataGridTemplateColumn Header="{loc:UiLabel Source='Stare'}" Width="1.1*" MinWidth="142">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">

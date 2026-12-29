@@ -71,6 +71,33 @@ internal static class HistoryChecks
             var replay = "marker:Running:99:" + Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, "jobs.json")));
             var received = (MonitorSnapshot)Invoke("ReadMonitor", replay, "marker:")!;
             Check(received.Entries!.Single(e => e.JobId == 1).Document == browserTitle, "mesh wire title");
+            var remote = new RecentPrints();
+            var local = new RecentPrints();
+            var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Check(!remote.Observe(imported, active, [printer], true, 0), "no notification on history import");
+            Check(local.Observe(done, active, [printer], false, 50) &&
+                local.Visible(queue, 5049) && !local.Visible(queue, 5050), "local five seconds");
+            var shortJob = done[0] with { JobId = 42, FinishedAt = start.AddSeconds(12) };
+            Check(remote.Observe([.. imported, shortJob], active, [printer], true, 2000) &&
+                remote.Visible(queue.ToUpperInvariant(), 6999) && !local.Visible(queue, 6999), "short Mesh job, isolated station");
+            Check(!remote.Observe([shortJob with { Pages = 4 }], active, [printer], true, 6000)
+                && !remote.Visible(queue, 7000), "replay cannot extend timeout");
+            var later = shortJob with { FinishedAt = start.AddSeconds(18) };
+            Check(!remote.Observe([later], active, [printer with { Status = "Printing" }], true, 8000)
+                && remote.Observe(null, active, [printer], true, 10000) && remote.Visible(queue, 14999),
+                "stale printing flag waits for ready");
+            remote.Observe(null, active, [printer with { Status = "PaperJam" }], true, 11000);
+            Check(!remote.Visible(queue, 11000), "errors take priority");
+            Check(!remote.Observe(missing, active, [printer], true, 12000), "unknown end is not a success");
+            Check(!remote.Observe([later with { Status = "Trimisă imprimantei", FinishedAt = start.AddSeconds(20) }],
+                active, [printer], true, 13000), "sent is not confirmed");
+            Check(remote.Observe([later with { FinishedAt = start.AddSeconds(21) }], active, [printer], true, 14000)
+                && remote.Observe([later with { FinishedAt = start.AddSeconds(23) }], active, [printer], true, 16000)
+                && remote.Visible(queue, 19000), "new completion restarts five seconds");
+            remote.Observe(null, [queue], [printer], true, 19500);
+            Check(!remote.Visible(queue, 19500), "next job preempts completed");
+            Check(!remote.Observe([later with { FinishedAt = start.AddSeconds(99) }], active, [printer], true, 90000),
+                "no stale notification after reconnection");
             Check(MonitorEvent.DocumentTitle(@"C:\files\Dosar\Declarație.docx") == "Declarație.docx" &&
                 MonitorEvent.DocumentTitle("https://example.org/?s=private") is null &&
                 MonitorEvent.DocumentTitle("A\tB\nC") == "A B C" &&
