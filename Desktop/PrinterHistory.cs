@@ -5,7 +5,13 @@ using System.Text.Json;
 
 namespace PrintControl;
 
-internal sealed record PrinterHistoryEntry(DateTimeOffset ObservedAt, string Status);
+internal sealed record PrinterHistoryEntry(DateTimeOffset ObservedAt, string Status,
+    uint? JobId = null, DateTimeOffset? FinishedAt = null, uint? Pages = null, bool Partial = false)
+{
+    internal string Duration => Partial || FinishedAt is not { } end || end < ObservedAt ? "—" :
+        end - ObservedAt < TimeSpan.FromSeconds(1) ? "< 1 s" :
+        $"{(long)(end - ObservedAt).TotalHours:00}:{(end - ObservedAt).Minutes:00}:{(end - ObservedAt).Seconds:00}";
+}
 
 internal sealed class PrinterHistory(string directory)
 {
@@ -36,11 +42,12 @@ internal sealed class PrinterHistory(string directory)
         foreach (var group in events)
         {
             var existing = histories.GetValueOrDefault(group.Key) ?? [];
-            var combined = group.Select(item => new PrinterHistoryEntry(item.ObservedAt.ToUniversalTime(), item.Status))
-                .Concat(existing).OrderBy(item => item.ObservedAt).DistinctBy(item => item.ObservedAt);
+            var combined = group.Select(item => new PrinterHistoryEntry(item.ObservedAt.ToUniversalTime(), item.Status,
+                    item.JobId, item.FinishedAt, item.Pages, item.Partial))
+                .Concat(existing).OrderBy(item => item.ObservedAt).DistinctBy(item => (item.ObservedAt, item.JobId));
             List<PrinterHistoryEntry> merged = [];
             foreach (var entry in combined)
-                if (merged.Count == 0 || merged[^1].Status != entry.Status) merged.Add(entry);
+                if (entry.JobId.HasValue || merged.Count == 0 || merged[^1].Status != entry.Status) merged.Add(entry);
             if (merged.Count > EntriesPerPrinter) merged.RemoveRange(0, merged.Count - EntriesPerPrinter);
             if (existing.SequenceEqual(merged)) continue;
             histories[group.Key] = merged;
@@ -75,7 +82,8 @@ internal sealed class PrinterHistory(string directory)
     internal static bool IsStorageError(Exception exception) => exception is IOException or UnauthorizedAccessException or JsonException;
 
     private static bool IsTracked(string status) => status is "Gata" or "Deconectată" or "Fără hârtie" or
-        "Blocaj hârtie" or "Eroare" or "Capac deschis" or "Fără toner" or "Toner scăzut" or "În pauză";
+        "Blocaj hârtie" or "Eroare" or "Capac deschis" or "Fără toner" or "Toner scăzut" or "În pauză" or
+        "Se imprimă" or "Imprimată" or "Trimisă imprimantei" or "Final neconfirmat";
 
     private string StationPath(string station) => Path.Combine(directory,
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(station))) + ".json");

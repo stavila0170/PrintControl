@@ -138,6 +138,7 @@ public partial class MainWindow : Window
             ApplyFilter();
             Loaded += async (_, _) =>
             {
+                _ = Task.Run(() => ObserveLocalJobs(_windowLifetime.Token));
                 await RunAsync(UiText.Get("Se citește inventarul local…"), RefreshAsync);
                 if (loadWarning is not null) SetStatus(loadWarning, true);
                 if (_windowLifetime.IsCancellationRequested) return;
@@ -441,6 +442,13 @@ public partial class MainWindow : Window
                 profile.SharedPrinterActivations.Remove(attempt.Key);
         }
         _inventories[profile] = inventory;
+        if (profile.Portal is not null)
+        {
+            if (inventory.Monitor is not { State: "Running" }) profile.Printing.Clear();
+            else if (inventory.Monitor.Entries is { } events)
+                profile.Printing = events.Where(item => item.JobId.HasValue && item.Status == "Se imprimă")
+                    .Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
         profile.InventoryRefreshFailure = null;
         var readable = HasPrinterInventory(inventory);
         var readAt = DateTimeOffset.Now;
@@ -670,7 +678,12 @@ public partial class MainWindow : Window
     private static IEnumerable<PrinterRow> PrinterRows(Profile profile, Printer[] printers, string[]? registrations,
         string machine, DateTimeOffset? savedAt, (string Names, int Count)? users)
     {
-        foreach (var printer in printers) yield return new PrinterRow(profile, printer, machine, savedAt, users);
+        foreach (var printer in printers)
+        {
+            var display = savedAt is null && profile.Printing.Contains(printer.Name)
+                ? printer with { Status = printer.Status + ", Printing" } : printer;
+            yield return new PrinterRow(profile, display, machine, savedAt, users);
+        }
         var known = printers.Select(printer => printer.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var connections = registrations ?? [];
         var displayed = savedAt is null
@@ -2140,6 +2153,7 @@ public partial class MainWindow : Window
         public string? MeshHint => Portal is { } portal ? PortalProfile.RowHint(portal.AgentOnline, portal.VerifiedKit) : null;
         public event PropertyChangedEventHandler? PropertyChanged;
         public string? PortalSyncIssue { get; set; }
+        public HashSet<string> Printing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public DateTimeOffset? LastInventoryReadAt { get; set; }
         public (DateTimeOffset RetryAt, string Reason)? InventoryRefreshFailure { get; set; }
         public Dictionary<string, PrinterActivationNotice> SharedPrinterActivations { get; } = new(StringComparer.OrdinalIgnoreCase);

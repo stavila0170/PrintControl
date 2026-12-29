@@ -62,7 +62,8 @@ public sealed record Printer(string Name, string Driver, string Port, string Sta
             if (flags.Any(flag => flag is "Error" or "UserIntervention" or "OutOfMemory" or "PaperProblem")) return "Eroare";
             if (flags.Contains("Paused")) return "În pauză";
             if (flags.Contains("TonerLow")) return "Toner scăzut";
-            if (flags.Any(flag => flag is "Printing" or "Busy" or "Processing")) return "În lucru";
+            if (flags.Contains("Printing")) return "Se imprimă";
+            if (flags.Any(flag => flag is "Busy" or "Processing")) return "În lucru";
             return Status switch
             {
                 "Normal" or "Idle" or "Ready" => "Gata",
@@ -77,7 +78,8 @@ public sealed record Printer(string Name, string Driver, string Port, string Sta
     {
         "Gata" => "#14785C",
         "Deconectată" or "Eroare" or "Blocaj hârtie" or "Fără hârtie" or "Capac deschis" or "Fără toner" => "#A73730",
-        "În lucru" => "#1A5786",
+        "În lucru" or "Se imprimă" or "Trimisă imprimantei" => "#1A5786",
+        "Imprimată" => "#14785C",
         "În pauză" or "Toner scăzut" => "#A64920",
         _ => "#66758C"
     };

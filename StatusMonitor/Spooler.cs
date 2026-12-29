@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.IO;
 
 namespace PrintControl.StatusMonitor;
 
@@ -15,29 +16,88 @@ internal sealed class Spooler : IDisposable
         if (!OpenPrinter(null, out _server, IntPtr.Zero)) throw new Win32Exception();
         try
         {
-            _fields = Marshal.AllocHGlobal(4);
+            _fields = Marshal.AllocHGlobal(10);
             Marshal.WriteInt16(_fields, 0, 0x12); // PRINTER_NOTIFY_FIELD_STATUS
             Marshal.WriteInt16(_fields, 2, 1);    // PRINTER_NOTIFY_FIELD_PRINTER_NAME
-            _type = Marshal.AllocHGlobal(Marshal.SizeOf<NotifyField>());
+            Marshal.WriteInt16(_fields, 4, 0);    // JOB_NOTIFY_FIELD_PRINTER_NAME
+            Marshal.WriteInt16(_fields, 6, 0x0a); // JOB_NOTIFY_FIELD_STATUS
+            Marshal.WriteInt16(_fields, 8, 0x15); // JOB_NOTIFY_FIELD_PAGES_PRINTED
+            var stride = Marshal.SizeOf<NotifyField>();
+            _type = Marshal.AllocHGlobal(2 * stride);
             Marshal.StructureToPtr(new NotifyField { Count = 2, Fields = _fields }, _type, false);
-            var options = new NotifyOptions { Version = 2, Count = 1, Types = _type };
-            _signal = FindFirstPrinterChangeNotification(_server, 1 | 4, 0, ref options);
+            Marshal.StructureToPtr(new NotifyField { Type = 1, Count = 3, Fields = _fields + 4 }, _type + stride, false);
+            var options = new NotifyOptions { Version = 2, Count = 2, Types = _type };
+            _signal = FindFirstPrinterChangeNotification(_server, 1 | 4 | 0x100 | 0x400, 0, ref options);
             if (_signal == Invalid) throw new Win32Exception();
         }
         catch { Dispose(); throw; }
     }
 
-    internal void Wait()
+    private readonly Jobs _jobs = new();
+    internal string[] Active => _jobs.Active;
+    internal MonitorEvent[] Initial() => _jobs.Apply(Read(true, out _), DateTimeOffset.UtcNow, snapshot: true, initial: true);
+
+    internal MonitorEvent[] Wait(CancellationToken token = default)
     {
-        if (WaitForSingleObject(_signal, uint.MaxValue) != 0) throw new Win32Exception();
-        if (!FindNextPrinterChangeNotification(_signal, out _, IntPtr.Zero, out var info)) throw new Win32Exception();
-        if (info == IntPtr.Zero) return;
+        using var changed = new EventWaitHandle(false, EventResetMode.AutoReset);
+        changed.SafeWaitHandle = new Microsoft.Win32.SafeHandles.SafeWaitHandle(_signal, ownsHandle: false);
+        if (WaitHandle.WaitAny([token.WaitHandle, changed]) == 0) throw new OperationCanceledException(token);
+        var now = DateTimeOffset.UtcNow;
+        var events = _jobs.Apply(Read(false, out var flags), now);
+        // DELETE_JOB may not carry the job ID. Resolve departures using a full Spooler snapshot.
+        if ((flags & 0x400) == 0) return events;
+        return [.. events, .. _jobs.Apply(Read(true, out _), now, snapshot: true)];
+    }
+
+    private JobDelta[] Read(bool refresh, out uint flags)
+    {
+        var options = IntPtr.Zero;
+        IntPtr info;
+        try
+        {
+            if (refresh)
+            {
+                options = Marshal.AllocHGlobal(Marshal.SizeOf<NotifyOptions>());
+                Marshal.StructureToPtr(new NotifyOptions { Version = 2, Flags = 1 }, options, false);
+            }
+            if (!FindNextPrinterChangeNotification(_signal, out flags, options, out info)) throw new Win32Exception();
+        }
+        finally { Marshal.FreeHGlobal(options); }
+        if (info == IntPtr.Zero) return [];
         try
         {
             // Discarded notifications require a new subscription and a fresh snapshot.
             if ((Marshal.ReadInt32(info, 4) & 1) != 0) throw new IOException("Spooler notification overflow.");
+            return Decode(info);
         }
         finally { FreePrinterNotifyInfo(info); }
+    }
+
+    internal static JobDelta[] Decode(IntPtr info)
+    {
+        var count = Marshal.ReadInt32(info, 8);
+        if (count is < 0 or > 65536) throw new IOException("Invalid Spooler batch.");
+        var jobs = new Dictionary<uint, JobDelta>();
+        var item = info + (IntPtr.Size == 8 ? 16 : 12);
+        for (var i = 0; i < count; i++, item += IntPtr.Size == 8 ? 32 : 20)
+        {
+            if (Marshal.ReadInt16(item) != 1) continue;
+            var id = unchecked((uint)Marshal.ReadInt32(item, 8));
+            var job = jobs.GetValueOrDefault(id) ?? new JobDelta(id);
+            var value = item + (IntPtr.Size == 8 ? 16 : 12);
+            var number = unchecked((uint)Marshal.ReadInt32(value));
+            switch (Marshal.ReadInt16(item, 2))
+            {
+                case 0 when number is >= 2 and <= 1026:
+                    var name = Marshal.ReadIntPtr(value, IntPtr.Size);
+                    if (name != IntPtr.Zero)
+                        jobs[id] = job with { Printer = Marshal.PtrToStringUni(name, (int)number / 2)?.TrimEnd('\0') };
+                    break;
+                case 0x0a: jobs[id] = job with { Flags = number }; break;
+                case 0x15: jobs[id] = job with { Pages = number }; break;
+            }
+        }
+        return [.. jobs.Values];
     }
 
     internal static List<(string Name, uint Flags)> ReadLocal()
@@ -98,5 +158,4 @@ internal sealed class Spooler : IDisposable
     private static extern bool FindNextPrinterChangeNotification(IntPtr notification, out uint change, IntPtr options, out IntPtr info);
     [DllImport("winspool.drv")] private static extern bool FindClosePrinterChangeNotification(IntPtr notification);
     [DllImport("winspool.drv")] private static extern bool FreePrinterNotifyInfo(IntPtr info);
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
 }

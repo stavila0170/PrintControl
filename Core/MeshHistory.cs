@@ -1,11 +1,11 @@
 using System.Net.WebSockets;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
 namespace PrintControl;
 
-public sealed record MonitorEvent(string Name, DateTimeOffset ObservedAt, string Status);
 public sealed record MonitorSnapshot(string State, long Revision, MonitorEvent[]? Entries);
 
 public sealed partial class MeshCentralTarget
@@ -46,7 +46,7 @@ public static partial class MeshCommandChannel
         var line = result.Split('\n').FirstOrDefault(value => value.StartsWith(marker, StringComparison.Ordinal));
         if (line is null) return null;
         var parts = line[marker.Length..].Trim().Split(':', 3);
-        if (parts.Length == 3 && parts[0] is "Off" or "Running" or "Waiting")
+        if (parts.Length == 3 && parts[0] is "Off" or "Running" or "Waiting" or "Legacy")
         {
             if (parts[2].Length == 0) return new(parts[0], 0, null);
             if (parts[2].Length <= 110000 && long.TryParse(parts[1], out var revision) && revision > 0)
@@ -55,7 +55,7 @@ public static partial class MeshCommandChannel
                 {
                     var entries = JsonSerializer.Deserialize<MonitorEvent[]>(Convert.FromBase64String(parts[2]), Protocol.Json);
                     if (entries is { Length: <= 800 } && entries.All(e => e is { Name.Length: > 0 and <= 512, Status.Length: > 0 and <= 32 }
-                        && e.ObservedAt != default))
+                        && e.ObservedAt != default && (e.FinishedAt is null || e.FinishedAt >= e.ObservedAt)))
                         return new(parts[0], revision, entries);
                 }
                 catch (Exception ex) when (ex is FormatException or JsonException) { }
@@ -74,11 +74,14 @@ public static partial class MeshCommandChannel
             module.CopyTo(payload);
         }
         var bytes = payload.ToArray();
+        using var compressed = new MemoryStream();
+        using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
+            gzip.Write(bytes);
         return PowerShellStdinBlock(WindowsTarget.Resource("MonitorSetup.ps1")
             .Replace("__MARKER__", marker).Replace("__MODE__", enabled ? "start" : "stop")
             .Replace("__MACHINE__", Convert.ToBase64String(Encoding.UTF8.GetBytes(machine)))
             .Replace("__HASH__", Convert.ToHexString(SHA256.HashData(bytes)))
-            .Replace("__MODULE__", Convert.ToBase64String(bytes)));
+            .Replace("__MODULE__", Convert.ToBase64String(compressed.ToArray())));
     }
 
     internal static async Task<string> ConfigureHistoryAsync(WebSocket socket, string node, string machine,

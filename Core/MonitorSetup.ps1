@@ -4,16 +4,19 @@ $kit = 'C:\Program Files\Print Control\Transport'
 $dir = Join-Path $kit 'StatusMonitor'
 $data = Join-Path $dir 'Data'
 $enabled = Join-Path $dir 'enabled'
-$module = Join-Path $dir 'PrintControl.StatusMonitor.dll'
+$module = Join-Path $dir 'PrintControl.StatusMonitor.v2.dll'
+$legacy = Join-Path $dir 'PrintControl.StatusMonitor.dll'
+$version = Join-Path $dir 'jobs-v2'
 $runtime = Join-Path $kit 'Runtime\dotnet.exe'
 $config = Join-Path $kit 'PrintControl.Terminal.runtimeconfig.json'
 $arguments = 'exec --runtimeconfig "' + $config + '" "' + $module + '"'
+$oldArguments = 'exec --runtimeconfig "' + $config + '" "' + $legacy + '"'
 $name = 'PrintControl-PrinterStatus'
 $mode = '__MODE__'
 try {
     if ($env:COMPUTERNAME -ne [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__MACHINE__'))) { throw 'machine' }
     foreach ($path in @('C:\Program Files', 'C:\Program Files\Print Control', $kit, $dir, $data, $module, $enabled,
-                        (Join-Path $kit 'Runtime'), $config, $runtime)) {
+                        (Join-Path $kit 'Runtime'), $config, $runtime, $version, $legacy)) {
         $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
         if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'path' }
     }
@@ -21,7 +24,7 @@ try {
     $serviceSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-19')
     $serviceName = $serviceSid.Translate([Security.Principal.NTAccount]).Value
     if ($task -and (@($task.Actions).Count -ne 1 -or $task.Actions.Execute -ne $runtime -or
-            $task.Actions.Arguments -ne $arguments -or $task.Actions.WorkingDirectory -ne $dir -or
+            $task.Actions.Arguments -notin @($arguments,$oldArguments) -or $task.Actions.WorkingDirectory -ne $dir -or
             $task.Principal.UserId -notin @($serviceSid.Value,$serviceName,$serviceName.Split('\')[-1]))) { throw 'conflict' }
     if ($mode -eq 'stop') {
         if ($task) {
@@ -43,7 +46,10 @@ try {
             [Security.Principal.SecurityIdentifier]::new($sid), $rights, 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
     }
     Set-Acl -LiteralPath $data -AclObject $acl
-    $bytes = [Convert]::FromBase64String('__MODULE__')
+    $source = [IO.MemoryStream]::new([Convert]::FromBase64String('__MODULE__'))
+    $unzip = [IO.Compression.GZipStream]::new($source, [IO.Compression.CompressionMode]::Decompress)
+    $output = [IO.MemoryStream]::new()
+    try { $unzip.CopyTo($output); $bytes = $output.ToArray() } finally { $unzip.Dispose(); $source.Dispose(); $output.Dispose() }
     $sha = [Security.Cryptography.SHA256]::Create()
     try { $digest = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
     if ($digest -ne '__HASH__') { throw 'checksum' }
@@ -52,14 +58,28 @@ try {
         try { $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
     }
     if ((Get-FileHash -LiteralPath $module -Algorithm SHA256).Hash -ne $digest) { throw 'conflict' }
-    if (!$task) {
-        $action = New-ScheduledTaskAction -Execute $runtime -Argument $arguments -WorkingDirectory $dir
+    $action = New-ScheduledTaskAction -Execute $runtime -Argument $arguments -WorkingDirectory $dir
+    if ($task -and $task.Actions.Arguments -eq $oldArguments) {
+        Stop-ScheduledTask -InputObject $task
+        try {
+            for ($i=0; $i -lt 25; $i++) {
+                if ((Get-ScheduledTask -TaskName $name -TaskPath '\').State -ne 'Running') { break }
+                Start-Sleep -Milliseconds 200
+            }
+            if ($i -eq 25) { throw 'setup' }
+            Set-ScheduledTask -TaskName $name -TaskPath '\' -Action $action | Out-Null
+        } catch {
+            Start-ScheduledTask -TaskName $name -TaskPath '\'
+            throw
+        }
+    } elseif (!$task) {
         $trigger = New-ScheduledTaskTrigger -AtStartup
         $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 8 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
         $principal = New-ScheduledTaskPrincipal -UserId $serviceName -LogonType ServiceAccount -RunLevel Limited
         Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'PrintControl local printer status history. Disable from Printer history in PrintControl.' | Out-Null
     }
     [IO.File]::WriteAllText($enabled, '1')
+    [IO.File]::WriteAllText($version, '2')
     Start-ScheduledTask -TaskName $name -TaskPath '\'
     $watch = Join-Path $data 'watching'
     for ($i = 0; $i -lt 20; $i++) {

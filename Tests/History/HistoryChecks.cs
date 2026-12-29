@@ -45,6 +45,33 @@ internal static class HistoryChecks
             Check(events.Length == 200 && new FileInfo(path).Length <= 81920, "retention");
             store.Record("pc", [], DateTimeOffset.UtcNow, events);
             Check(store.Read("pc", queue).Length == 200, "operator retention");
+            Check((printer with { Status = "Printing" }).DisplayStatus == "Se imprimă" &&
+                (printer with { Status = "PaperOut, Printing" }).DisplayStatus == "Fără hârtie" &&
+                (printer with { JobCount = 3, Status = "Busy" }).DisplayStatus != "Se imprimă", "status priority");
+            var jobs = new PrintControl.StatusMonitor.Jobs();
+            Check(jobs.Apply([new(1, queue, 8)], start).Length == 0, "spooling is not printing");
+            var started = jobs.Apply([new(1, Flags: 16), new(2, queue, 16)], start.AddSeconds(1));
+            Check(started.Length == 2 && started.All(e => e.Status == "Se imprimă"), "two jobs");
+            var jobJournal = new Journal(Path.Combine(folder, "jobs.json"));
+            jobJournal.Observe([(queue, 0)], start, started);
+            store.Record("jobs", [], DateTimeOffset.UtcNow, started);
+            var done = jobs.Apply([new(1, Flags: 128, Pages: 3)], start.AddSeconds(8));
+            Check(done.Single().Status == "Imprimată" && jobs.Active.Length == 1, "other job still running");
+            var missing = jobs.Apply([], start.AddSeconds(9), snapshot: true);
+            Check(missing.Single().Status == "Final neconfirmat" && missing[0].Pages is null && jobs.Active.Length == 0, "unknown finish");
+            jobJournal.Observe([(queue, 0)], start.AddSeconds(10), [.. done, .. missing]);
+            var imported = JsonSerializer.Deserialize<MonitorEvent[]>(File.ReadAllBytes(Path.Combine(folder, "jobs.json")))!;
+            for (var repeat = 0; repeat < 2; repeat++) store.Record("jobs", [], DateTimeOffset.UtcNow, imported);
+            var records = store.Read("jobs", queue);
+            Check(records.Length == 3 && records[0].Status == "Gata" &&
+                records.Single(e => e.JobId == 1) is { Duration: "00:00:07", Pages: 3 } &&
+                records.Single(e => e.JobId == 2).Pages is null, "final row replaces start and replays once");
+            var partial = jobs.Apply([new(12, queue, 16)], start, snapshot: true, initial: true);
+            Check(partial.Single().Partial, "no fabricated start");
+            var sent = jobs.Apply([new(12, Flags: 4096, Pages: 0)], start.AddSeconds(1));
+            Check(sent.Single() is { Status: "Trimisă imprimantei", Pages: null }, "unreported counter");
+            Check(jobs.Apply([new(12, Flags: 128, Pages: 2)], start.AddSeconds(2)).Single() is
+                { Status: "Imprimată", Pages: 2 }, "late counter");
             foreach (var enabled in new[] { true, false })
             {
                 var script = (string)Invoke("SetupScript", "TEST", enabled, "marker:")!;
@@ -54,6 +81,10 @@ internal static class HistoryChecks
             if (args.Contains("--local-spooler"))
             {
                 using var spooler = new Spooler();
+                spooler.Initial();
+                using var stop = new CancellationTokenSource(200);
+                try { while (true) spooler.Wait(stop.Token); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
                 Console.WriteLine($"Subscribed to local Spooler. Queues: {Spooler.ReadLocal().Count}");
             }
             Console.WriteLine("History checks passed.");

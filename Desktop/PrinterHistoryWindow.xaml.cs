@@ -24,13 +24,15 @@ internal partial class PrinterHistoryWindow : Window
         Height = 575;
         MinHeight = 470;
         MonitorPanel.Visibility = Visibility.Visible;
-        _enabled = state is "Running" or "Waiting";
-        MonitorToggle.Visibility = configure is not null && (state is "Running" or "Waiting" or "Off")
+        _enabled = state is "Running" or "Waiting" or "Legacy";
+        UpgradeMonitor.Visibility = state == "Legacy" && configure is not null ? Visibility.Visible : Visibility.Collapsed;
+        MonitorToggle.Visibility = configure is not null && (state is "Running" or "Waiting" or "Off" or "Legacy")
             ? Visibility.Visible : Visibility.Collapsed;
         MonitorToggle.Content = UiText.Get(_enabled ? "Oprește monitorizarea" : "Activează monitorizarea");
         MonitorMessage.Text = UiText.Get(state switch
         {
             "Running" => "Activă pentru cozile locale, inclusiv când PrintControl este închis.",
+            "Legacy" => "Actualizează monitorul pentru a înregistra durata și paginile lucrărilor.",
             "Waiting" => "Monitorul este instalat, dar nu a confirmat conectarea la Spooler. Reîmprospătează inventarul.",
             "Off" => "Oprită. Se păstrează istoricul colectat.",
             "Reconnect" => "Reconectează stația cu acces administrativ pentru a verifica monitorizarea.",
@@ -44,38 +46,53 @@ internal partial class PrinterHistoryWindow : Window
     private async void MonitorClick(object sender, RoutedEventArgs e)
     {
         if (_changing || _configure is null) return;
-        var question = _enabled
+        var enable = !_enabled || sender == UpgradeMonitor;
+        var question = !enable
             ? UiText.Format($"Oprești monitorizarea tuturor cozilor locale de pe {MachineLabel.Text}? Istoricul existent se păstrează.")
-            : UiText.Format($"Activezi pe {MachineLabel.Text} monitorizarea tuturor cozilor locale? Kitul va porni monitorul acum și la pornirea Windows. Se salvează doar numele imprimantei, starea și ora.");
+            : UiText.Format($"Activezi monitorizarea pe {MachineLabel.Text} pentru toate cozile locale? Monitorul pornește acum și la pornirea Windows. Salvează imprimanta, starea, ora, ID-ul lucrării, durata și paginile raportate.");
         if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _changing = true;
-        CloseHistory.IsEnabled = MonitorToggle.IsEnabled = false;
+        CloseHistory.IsEnabled = MonitorToggle.IsEnabled = UpgradeMonitor.IsEnabled = false;
         MonitorMessage.Text = UiText.Get("Se configurează monitorizarea…");
-        try { ConfigureMonitor(await _configure(!_enabled), _configure); }
+        try { ConfigureMonitor(await _configure(enable), _configure); }
         catch (Exception) { ConfigureMonitor("Failed", null); }
         finally
         {
             _changing = false;
-            CloseHistory.IsEnabled = MonitorToggle.IsEnabled = true;
+            CloseHistory.IsEnabled = MonitorToggle.IsEnabled = UpgradeMonitor.IsEnabled = true;
         }
     }
 
-    private async void HistoryLoaded(object sender, RoutedEventArgs e)
+    private void HistoryLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= HistoryLoaded;
+        RefreshEntries();
+    }
+
+    private int _revision;
+    private PrinterHistoryEntry[]? _shown;
+    internal async void RefreshEntries()
+    {
+        var revision = ++_revision;
         try
         {
             var (entries, writeFailed) = await _read();
+            if (_revision != revision || !IsLoaded) return;
             SaveWarning.Visibility = writeFailed ? Visibility.Visible : Visibility.Collapsed;
+            if (_shown?.SequenceEqual(entries) == true) return;
+            _shown = entries;
             if (entries.Length == 0)
             {
+                HistoryGrid.Visibility = Visibility.Collapsed;
+                EmptyMessage.Visibility = Visibility.Visible;
                 EmptyMessage.Text = UiText.Get("Încă nu există stări înregistrate pentru această imprimantă.");
                 return;
             }
             HistoryGrid.ItemsSource = entries.Select(entry => new HistoryRow(
-                entry.ObservedAt.LocalDateTime.ToString("G", CultureInfo.CurrentCulture),
-                UiText.Get(entry.Status), Printer.ColorForStatus(entry.Status))).ToArray();
+                (entry.Partial ? "≤ " : "") + entry.ObservedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture),
+                UiText.Get(entry.Status), Printer.ColorForStatus(entry.Status), entry.Duration,
+                entry.Pages is > 0 ? entry.Pages.Value.ToString(CultureInfo.CurrentCulture) : "—")).ToArray();
             EmptyMessage.Visibility = Visibility.Collapsed;
             HistoryGrid.Visibility = Visibility.Visible;
         }
@@ -86,5 +103,5 @@ internal partial class PrinterHistoryWindow : Window
         }
     }
 
-    private sealed record HistoryRow(string LocalTime, string Status, string Color);
+    private sealed record HistoryRow(string LocalTime, string Status, string Color, string Duration, string Pages);
 }

@@ -15,15 +15,15 @@ internal static class Program
             try
             {
                 using var subscription = new Spooler();
-                journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow);
+                journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow, subscription.Initial(), reset: true);
                 // The file is locked only while the Winspool subscription is live.
                 using var lease = new FileStream(Path.Combine(directory, "watching"), FileMode.OpenOrCreate,
                     FileAccess.Write, FileShare.None);
                 while (true)
                 {
-                    subscription.Wait();
-                    Thread.Sleep(150); // Coalesce driver bursts and bound work on busy queues.
-                    journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow);
+                    var changes = subscription.Wait();
+                    journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow, changes);
+                    Thread.Sleep(50);
                     retrySeconds = 5;
                 }
             }
@@ -36,22 +36,34 @@ internal static class Program
     }
 }
 
-internal sealed record Observation(string Name, DateTimeOffset ObservedAt, string Status);
-
 internal sealed class Journal(string path)
 {
-    private List<Observation>? _saved;
+    private List<MonitorEvent>? _saved;
 
-    internal void Observe(IEnumerable<(string Name, uint Flags)> printers, DateTimeOffset now)
+    internal void Observe(IEnumerable<(string Name, uint Flags)> printers, DateTimeOffset now,
+        MonitorEvent[]? changes = null, bool reset = false)
     {
         _saved ??= File.Exists(path)
-            ? JsonSerializer.Deserialize<List<Observation>>(File.ReadAllBytes(path)) ?? throw new JsonException()
+            ? JsonSerializer.Deserialize<List<MonitorEvent>>(File.ReadAllBytes(path)) ?? throw new JsonException()
             : [];
-        List<Observation>? next = null;
+        List<MonitorEvent>? next = null;
+        if (reset && _saved.Any(item => item.JobId.HasValue && item.Status == "Se imprimă"))
+            next = _saved.Select(item => item.JobId.HasValue && item.Status == "Se imprimă"
+                ? item with { Status = "Final neconfirmat" } : item).ToList();
+        foreach (var change in changes ?? [])
+        {
+            next ??= [.. _saved];
+            var index = next.FindLastIndex(item => item.JobId == change.JobId && item.ObservedAt == change.ObservedAt &&
+                StringComparer.OrdinalIgnoreCase.Equals(item.Name, change.Name));
+            if (index >= 0) next[index] = change;
+            else next.Add(change);
+        }
         foreach (var (name, flags) in printers)
         {
             var status = StatusText(flags);
-            if (status is null || _saved.LastOrDefault(e => StringComparer.OrdinalIgnoreCase.Equals(e.Name, name))?.Status == status)
+            var history = next ?? _saved;
+            if (status is null || history.LastOrDefault(e => StringComparer.OrdinalIgnoreCase.Equals(e.Name, name))?.Status == status ||
+                status == "Gata" && history.Any(e => e.Status == "Se imprimă" && StringComparer.OrdinalIgnoreCase.Equals(e.Name, name)))
                 continue;
             next ??= [.. _saved];
             next.Add(new(name, now.ToUniversalTime(), status));

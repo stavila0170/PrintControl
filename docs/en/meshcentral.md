@@ -33,6 +33,14 @@ In **Printers**, select a connected Mesh computer and a printer, then click the 
 
 This requires administrative Mesh access and kit 1.8.7 in `C:\Program Files\Print Control\Transport`. PrintControl adds the module in `StatusMonitor` and uses the existing runtime. The visible `PrintControl-PrinterStatus` scheduled task runs at low priority as Local Service at Windows startup. **Stop monitoring** stops and unregisters the task, retaining the files and history.
 
-The module waits for Spooler notifications without polling Mesh. It stores only queue name, status and observation time in `StatusMonitor\Data\history.json`. It retains the most recent changes up to 200 per queue, 800 per computer and 80 KiB total. Reporting depends on the driver. Brief changes and events before activation or while Windows or the Spooler is down may be missed.
+The module waits for Spooler notifications without polling Mesh. It stores the queue name, status, observation time and the print job details described below in `StatusMonitor\Data\history.json`. It retains the most recent changes up to 200 per queue, 800 per computer and 80 KiB total. Reporting depends on the driver. Brief changes and events before activation or while Windows or the Spooler is down may be missed.
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
+
+### Print jobs from version 1.8.64
+
+If monitoring was enabled with 1.8.63, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
+
+**Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. On the Printers page the typical interval for a selected remote computer is 10 seconds plus response time. Short jobs may appear only in history.
+
+A job's time is its observed start. Duration runs until reported completion or departure from the queue. **≤** marks jobs already underway when observed, with no duration shown. **Pages printed** uses the Windows counter. **—** means data is unavailable. **Sent to printer** and **Completion unconfirmed** do not confirm physical output. The journal includes the job ID and excludes document and user names.

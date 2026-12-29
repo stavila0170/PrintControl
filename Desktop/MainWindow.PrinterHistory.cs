@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.IO;
+using PrintControl.StatusMonitor;
 using System.Windows;
 
 namespace PrintControl;
@@ -9,6 +11,41 @@ public partial class MainWindow
     private readonly Dictionary<string, Task> _printerHistoryWrites = [];
     private readonly HashSet<string> _printerHistoryWriteErrors = [];
     private bool _drainingPrinterHistory;
+    private event Action<string>? HistoryChanged;
+
+    private void ObserveLocalJobs(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                using var spooler = new Spooler();
+                Publish(spooler.Initial(), spooler.Active);
+                while (!token.IsCancellationRequested)
+                {
+                    var changes = spooler.Wait(token);
+                    if (changes.Length != 0) Publish(changes, spooler.Active);
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
+            {
+                Publish([], []);
+                if (token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30))) return;
+            }
+        }
+
+        void Publish(MonitorEvent[] changes, string[] active) => Dispatcher.InvokeAsync(() =>
+        {
+            if (token.IsCancellationRequested || _drainingPrinterHistory) return;
+            _local.Printing = active.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (changes.Length > 0)
+                QueuePrinterHistory(_local, _inventories.GetValueOrDefault(_local) ??
+                    new Inventory(Environment.MachineName, "", false, "", [], [], [], []),
+                    DateTimeOffset.Now, includeLive: false, localEvents: changes);
+            if (InventoryPageOpen && (_target == _local || AllPrinters.IsChecked == true)) ApplyFilter();
+        }, System.Windows.Threading.DispatcherPriority.Normal, token);
+    }
 
     private string HistoryStation(Profile profile, string machine)
     {
@@ -20,11 +57,12 @@ public partial class MainWindow
     }
 
     private void QueuePrinterHistory(Profile profile, Inventory inventory, DateTimeOffset observedAt, bool includeLive,
-        MeshCentralTarget? source = null)
+        MeshCentralTarget? source = null, MonitorEvent[]? localEvents = null)
     {
         var mesh = source ?? profile.Target as MeshCentralTarget;
         var snapshot = mesh is null ? null : inventory.Monitor;
-        if (_drainingPrinterHistory || profile == _demo || inventory.Printers.Length == 0 && snapshot?.Entries is null) return;
+        var changes = localEvents ?? snapshot?.Entries;
+        if (_drainingPrinterHistory || profile == _demo || inventory.Printers.Length == 0 && changes is null) return;
         var station = HistoryStation(profile, inventory.Machine);
         var previous = _printerHistoryWrites.GetValueOrDefault(station) ?? Task.CompletedTask;
         _printerHistoryWrites[station] = SaveAsync(previous);
@@ -34,7 +72,12 @@ public partial class MainWindow
             await pending;
             try
             {
-                await Task.Run(() => _printerHistory.Record(station, includeLive ? inventory.Printers : [], observedAt, snapshot?.Entries));
+                var printers = includeLive ? inventory.Printers.Where(printer =>
+                    !(profile.Printing.Contains(printer.Name) && printer.DisplayStatus is "Gata" or "Se imprimă") &&
+                    !(printer.DisplayStatus == "Se imprimă" && changes?.Any(item => item.JobId.HasValue &&
+                        string.Equals(item.Name, printer.Name, StringComparison.OrdinalIgnoreCase) &&
+                        item.FinishedAt > observedAt.AddSeconds(-10)) == true)).ToArray() : [];
+                await Task.Run(() => _printerHistory.Record(station, printers, observedAt, changes));
                 if (snapshot is { Entries: not null }) mesh!.AcknowledgeHistory(snapshot.Revision);
                 _printerHistoryWriteErrors.Remove(station);
             }
@@ -42,6 +85,7 @@ public partial class MainWindow
             {
                 _printerHistoryWriteErrors.Add(station);
             }
+            HistoryChanged?.Invoke(station);
         }
     }
 
@@ -79,13 +123,21 @@ public partial class MainWindow
             else history.ConfigureMonitor(portal.KitFolder.TrimEnd('\\').Equals(PortalProfile.DefaultKitFolder,
                 StringComparison.OrdinalIgnoreCase) ? "Reconnect" : "Unsupported", null);
         }
-        history.ShowDialog();
+        void Refresh(string updated)
+        {
+            if (updated == station) history.RefreshEntries();
+        }
+        HistoryChanged += Refresh;
+        try { history.ShowDialog(); }
+        finally { HistoryChanged -= Refresh; }
 
         async Task<(PrinterHistoryEntry[] Entries, bool WriteFailed)> ReadAsync()
         {
             if (_printerHistoryWrites.TryGetValue(station, out var pending)) await pending;
             var entries = await Task.Run(() => _printerHistory.Read(station, row.Printer.Name));
-            return (entries, _printerHistoryWriteErrors.Contains(station));
+            var printing = row.Profile.Printing.Contains(row.Printer.Name);
+            return (entries.Select(entry => entry.JobId.HasValue && entry.Status == "Se imprimă" && !printing
+                ? entry with { Status = "Final neconfirmat" } : entry).ToArray(), _printerHistoryWriteErrors.Contains(station));
         }
     }
 }

@@ -37,6 +37,14 @@ Accesul la un calculator prin MeshCentral permite administrarea acestuia. Imprim
 
 Este necesar acces administrativ prin Mesh și kitul standard 1.8.7 în `C:\Program Files\Print Control\Transport`. PrintControl adaugă modulul în `StatusMonitor` folosind runtime-ul existent. Sarcina vizibilă `PrintControl-PrinterStatus` rulează cu prioritate redusă sub Local Service și pornește la pornirea Windows. **Oprește monitorizarea** oprește și elimină sarcina. Modulul și istoricul rămân pe disc.
 
-Modulul așteaptă notificări de la Spooler fără interogări periodice prin Mesh. În `StatusMonitor\Data\history.json` salvează numele cozii, starea și ora observării. Limitele sunt 200 de stări pe coadă, 800 pe stație și 80 KiB în total. Se păstrează cele mai recente. Raportarea depinde de driver. Schimbările foarte scurte, cele dinaintea activării și cele din perioadele când PC-ul sau Spoolerul este oprit pot lipsi.
+Modulul așteaptă notificări de la Spooler fără interogări periodice prin Mesh. În `StatusMonitor\Data\history.json` salvează numele cozii, starea, ora și datele de imprimare descrise mai jos. Limitele sunt 200 de stări pe coadă, 800 pe stație și 80 KiB în total. Se păstrează cele mai recente. Raportarea depinde de driver. Schimbările foarte scurte, cele dinaintea activării și cele din perioadele când PC-ul sau Spoolerul este oprit pot lipsi.
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
+
+### Lucrări de imprimare din versiunea 1.8.64
+
+Dacă ai activat monitorizarea cu 1.8.63, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
+
+**Se imprimă** apare la semnalul de imprimare. O lucrare care doar așteaptă în coadă nu este suficientă. Pe stațiile Mesh monitorul înregistrează local, iar afișarea se actualizează la următoarea citire. Pe pagina Imprimante, intervalul obișnuit pentru o stație selectată este de 10 secunde, la care se adaugă timpul de răspuns. Lucrările scurte pot apărea doar în istoric.
+
+În **Istoric**, ora lucrării indică începutul observat. Durata acoperă intervalul până la terminarea raportată sau ieșirea din coadă. **≤** marchează lucrările observate după începere, pentru care durata lipsește. **Pagini imprimate** provine din contorul Windows. **—** indică informații indisponibile. **Trimisă imprimantei** și **Final neconfirmat** nu confirmă imprimarea fizică. Jurnalul include ID-ul lucrării, fără nume de document sau de utilizator.
