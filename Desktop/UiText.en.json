@@ -493,7 +493,7 @@
   "Stația a confirmat instalarea kitului.": "The computer confirmed that the kit was installed.",
   "Stația este conectată. Windows nu a putut salva datele de acces.": "The computer is connected. Windows could not save the credentials.",
   "Stația este în lista Mesh. Agentul a fost raportat offline la ultima actualizare.": "The computer is in the Mesh list. Its agent was reported offline at the last refresh.",
-  "Stația nu a returnat inventarul în 10 secunde. Poți încerca din nou.": "The computer did not return inventory within 10 seconds. Try again.",
+  "Stația nu a returnat inventarul în 15 secunde. Poți încerca din nou.": "The computer did not return inventory within 15 seconds. Try again.",
   "Stația nu a returnat inventarul. Verifică stația și kitul în portal.": "The computer did not return inventory. Check the computer and kit in the portal.",
   "Stație salvată. Reconectează pentru a citi imprimantele sau instalează kitul din Conexiuni.": "Computer saved. Reconnect to read printers or install the kit from Connections.",
   "Stație selectată: {0}": "Selected computer: {0}",

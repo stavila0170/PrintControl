@@ -37,11 +37,11 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
-### Print jobs in 1.8.65
+### Print jobs in 1.8.66
 
 If monitoring was enabled with 1.8.63 or 1.8.64, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
 
-**Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. On the Printers page the typical interval for a selected remote computer is 10 seconds plus response time. Short jobs may appear only in history.
+**Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. While the **Printers** page is visible, PrintControl checks the selected remote computer every 2 seconds. It skips a check if the previous one is still running. Switching pages or minimizing the window pauses these checks. **This PC** keeps its 3-second interval and **All computers** keeps its 10-second interval. Connecting through Mesh, selecting a Mesh computer or refreshing it manually allows up to 15 seconds for the inventory to arrive. Short jobs may appear only in history.
 
 A job's time is its observed start. Duration runs until reported completion or departure from the queue. **≤** marks jobs already underway when observed, with no duration shown. **Pages printed** uses the Windows counter. **—** means data is unavailable. **Sent to printer** and **Completion unconfirmed** do not confirm physical output. The journal includes the job ID.
 

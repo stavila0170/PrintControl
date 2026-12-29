@@ -19,7 +19,7 @@ namespace PrintControl;
 public partial class MainWindow : Window
 {
     private const int PrivateDriveMode = 4;
-    private static string PortalReadTimeoutMessage => UiText.Get("Stația nu a returnat inventarul în 10 secunde. Poți încerca din nou.");
+    private static string PortalReadTimeoutMessage => UiText.Get("Stația nu a returnat inventarul în 15 secunde. Poți încerca din nou.");
     private readonly Profile _local = new(UiText.Get("Acest PC"), "Local", new WindowsTarget());
     private readonly Profile _demo = new(UiText.Get("Atelier · Demo"), UiText.Get("Date demonstrative"), new DemoTarget());
     private readonly PortalProfiles _portalStore;
@@ -187,7 +187,13 @@ public partial class MainWindow : Window
 
     private void UpdateInventoryTimer()
     {
-        var interval = TimeSpan.FromSeconds(_target == _local && AllPrinters.IsChecked != true ? 3 : 10);
+        var seconds = AllPrinters.IsChecked == true ? 10 : _target.Target switch
+        {
+            WindowsTarget { IsLocal: true } => 3,
+            null or DemoTarget or TerminalTarget => 10,
+            _ => 2
+        };
+        var interval = TimeSpan.FromSeconds(seconds);
         if (_inventoryTimer.Interval != interval) _inventoryTimer.Interval = interval;
         if (InventoryPageOpen) _inventoryTimer.Start();
         else _inventoryTimer.Stop();
@@ -555,6 +561,7 @@ public partial class MainWindow : Window
                             if (profile == _target)
                             {
                                 UpdateTargetActions();
+                                UpdateInventoryTimer();
                                 UpdateInstallMode();
                                 ApplyInventory(inventory);
                             }
@@ -1821,7 +1828,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource PortalReadDeadline()
     {
         var deadline = CancellationTokenSource.CreateLinkedTokenSource(_windowLifetime.Token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
         return deadline;
     }
 
