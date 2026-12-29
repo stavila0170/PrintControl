@@ -237,10 +237,16 @@
                                                  FontSize="12" Foreground="{StaticResource Muted}" Background="Transparent"
                                                  MinHeight="0" Padding="0" BorderThickness="0" Margin="0,3,0,0"/>
                                     </StackPanel>
-                                    <Button x:Name="OpenPrinterTarget" Style="{StaticResource PrinterAction}" Click="OpenPrinterTargetClick"
+                                    <WrapPanel>
+                                        <Button x:Name="OpenPrinterTarget" Style="{StaticResource PrinterAction}" Click="OpenPrinterTargetClick"
                                             ToolTip="{loc:UiLabel Source='Deschide calculatorul'}" AutomationProperties.Name="{loc:UiLabel Source='Deschide calculatorul'}"
                                             Content="M2,3 H15 V13 H2 Z M8.5,13 V17 M5,17 H12 M13,8 H21 M18,5 L21,8 L18,11"
                                             Width="53" HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                        <Button x:Name="PrinterHistoryAction" Style="{StaticResource PrinterAction}" Click="PrinterHistoryClick"
+                                                ToolTip="{loc:UiLabel Source='Istoricul stărilor imprimantei'}" AutomationProperties.Name="{loc:UiLabel Source='Istoricul stărilor imprimantei'}"
+                                                Content="M11,2 A9,9 0 1 1 10.99,2 M11,6 V11 L14.5,13.5"
+                                                Width="53" Visibility="Collapsed"/>
+                                    </WrapPanel>
                                     <StackPanel x:Name="RegisteredPrinterActions" Visibility="Collapsed" Margin="0,3,0,0">
                                         <CheckBox x:Name="RestartSpoolerBeforeActivation" Margin="0,0,0,6"
                                                   AutomationProperties.Name="{loc:UiLabel Source='Repornește Spooler înainte de activare'}"

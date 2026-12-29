@@ -255,7 +255,7 @@ public partial class MainWindow
                         RegisteredConnections = registrations.Where(name => !string.Equals(name, connection, StringComparison.OrdinalIgnoreCase)).ToArray(),
                         Printers = current.Printers.Where(printer => !SessionContainsSharedQueue(connection, alias, [printer.Name])).ToArray()
                     };
-                    AcceptInventory(inventory);
+                    AcceptInventory(inventory, observed: false);
                 }
                 else ApplyFilter();
             }
@@ -689,7 +689,7 @@ public partial class MainWindow
                         AcceptInventory(current with
                         {
                             RegisteredConnections = registered.Append(connection).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
-                        });
+                        }, observed: false);
                     }
                     ShowPage(0);
                     var selectedName = exactQueue is not null && _inventories.GetValueOrDefault(profile)?.Printers is { } queues &&
@@ -763,7 +763,7 @@ public partial class MainWindow
                 {
                     Printers = current.Printers.Select(queue => queue.Name == printer.Name
                         ? queue with { Shared = true, ShareName = result.ShareName } : queue).ToArray()
-                });
+                }, observed: false);
             SetStatus($@"{UiText.Get(result.Message)} \\{host}\{result.ShareName}");
         });
     }

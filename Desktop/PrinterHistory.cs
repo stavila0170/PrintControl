@@ -1,0 +1,94 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace PrintControl;
+
+internal sealed record PrinterHistoryEntry(DateTimeOffset ObservedAt, string Status);
+
+internal sealed class PrinterHistory(string directory)
+{
+    private const int EntriesPerPrinter = 200;
+
+    internal static PrinterHistory ForCurrentUser() => new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrintControl", "printer-history"));
+
+    internal void Record(string station, IEnumerable<Printer> printers, DateTimeOffset observedAt)
+    {
+        var observations = printers.Select(printer => (printer.Name, Status: printer.DisplayStatus))
+            .Where(printer => !string.IsNullOrWhiteSpace(printer.Name) && IsTracked(printer.Status))
+            .DistinctBy(printer => printer.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (observations.Length == 0) return;
+
+        var path = StationPath(station);
+        var snapshot = Load(path);
+        if (!observations.Any(observation => IsChange(snapshot, observation))) return;
+
+        Directory.CreateDirectory(directory);
+        using var writeLock = OpenWriteLock(path + ".lock");
+        var histories = Load(path);
+        var changed = false;
+        foreach (var observation in observations)
+        {
+            if (!IsChange(histories, observation)) continue;
+            if (!histories.TryGetValue(observation.Name, out var entries)) histories[observation.Name] = entries = [];
+            entries.Add(new(observedAt.ToUniversalTime(), observation.Status));
+            if (entries.Count > EntriesPerPrinter) entries.RemoveRange(0, entries.Count - EntriesPerPrinter);
+            changed = true;
+        }
+        if (!changed) return;
+
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = File.Create(temporary)) JsonSerializer.Serialize(stream, histories, Protocol.Json);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
+
+        bool IsChange(Dictionary<string, List<PrinterHistoryEntry>> snapshot, (string Name, string Status) observation) =>
+            !snapshot.TryGetValue(observation.Name, out var entries) || entries.Count == 0 ||
+            (observedAt > entries[^1].ObservedAt && observation.Status != entries[^1].Status);
+    }
+
+    internal PrinterHistoryEntry[] Read(string station, string printer) =>
+        Load(StationPath(station)).TryGetValue(printer, out var entries) ? [.. entries.AsEnumerable().Reverse()] : [];
+
+    internal static bool IsStorageError(Exception exception) => exception is IOException or UnauthorizedAccessException or JsonException;
+
+    private static bool IsTracked(string status) => status is "Gata" or "Deconectată" or "Fără hârtie" or
+        "Blocaj hârtie" or "Eroare" or "Capac deschis" or "Fără toner" or "Toner scăzut" or "În pauză";
+
+    private string StationPath(string station) => Path.Combine(directory,
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(station))) + ".json");
+
+    private static Dictionary<string, List<PrinterHistoryEntry>> Load(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var saved = JsonSerializer.Deserialize<Dictionary<string, List<PrinterHistoryEntry>>>(stream, Protocol.Json);
+            if (saved is null) throw new JsonException("Invalid printer history.");
+            var histories = new Dictionary<string, List<PrinterHistoryEntry>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, entries) in saved)
+                if (entries is null || entries.Any(entry => entry is null || !IsTracked(entry.Status)) || !histories.TryAdd(name, entries))
+                    throw new JsonException("Invalid printer history.");
+            return histories;
+        }
+        catch (FileNotFoundException) { return new(StringComparer.OrdinalIgnoreCase); }
+        catch (DirectoryNotFoundException) { return new(StringComparer.OrdinalIgnoreCase); }
+    }
+
+    private static FileStream OpenWriteLock(string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException error) when (attempt < 3 && (error.HResult & 0xffff) is 32 or 33)
+            {
+                Thread.Sleep(30 * (attempt + 1));
+            }
+        }
+    }
+}

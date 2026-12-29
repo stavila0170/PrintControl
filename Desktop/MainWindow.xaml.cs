@@ -67,6 +67,7 @@ public partial class MainWindow : Window
         Func<MeshDevice, string, string, string, CancellationToken, Task<ITarget>> connectSavedPortal)
     {
         _portalStore = portalStore;
+        Closing += FlushPrinterHistoryOnClosing;
         _credentialStore = credentialStore;
         _connectSavedPortal = connectSavedPortal;
         _target = demo ? _demo : _local;
@@ -414,14 +415,14 @@ public partial class MainWindow : Window
     private static bool HasPrinterInventory(Inventory? inventory) => inventory is not null &&
         !inventory.Warnings.Any(warning => warning.StartsWith("Inventar imprimante:", StringComparison.Ordinal));
 
-    private void AcceptInventory(Inventory inventory)
+    private void AcceptInventory(Inventory inventory, bool observed = true)
     {
-        var persisted = RecordInventory(_target, inventory);
+        var persisted = RecordInventory(_target, inventory, observed: observed);
         ApplyInventory(inventory);
         if (!persisted) SetStatus(UiText.Get("Inventarul este disponibil în această sesiune. Salvarea listei pe acest PC a eșuat."), true);
     }
 
-    private bool RecordInventory(Profile profile, Inventory inventory, bool automatic = false)
+    private bool RecordInventory(Profile profile, Inventory inventory, bool automatic = false, bool observed = true)
     {
         var previous = _inventories.GetValueOrDefault(profile);
         var sessionsChanged = inventory.ActiveUsers is { } users &&
@@ -443,7 +444,11 @@ public partial class MainWindow : Window
         profile.InventoryRefreshFailure = null;
         var readable = HasPrinterInventory(inventory);
         var readAt = DateTimeOffset.Now;
-        if (readable) profile.LastInventoryReadAt = readAt;
+        if (readable)
+        {
+            profile.LastInventoryReadAt = readAt;
+            if (observed && inventory.Spooler == "Running") QueuePrinterHistory(profile, inventory, readAt);
+        }
         if (profile.Portal is not { } portal) return true;
         var latest = portal with { AgentOnline = true, KitAvailable = true };
         if (inventory.RegisteredConnections is { } connections &&
@@ -764,6 +769,7 @@ public partial class MainWindow : Window
         OpenPrinterTarget.ToolTip = openPrinterLabel;
         System.Windows.Automation.AutomationProperties.SetName(OpenPrinterTarget, openPrinterLabel);
         var registered = row is { RegistrationOnly: true };
+        PrinterHistoryAction.Visibility = row is not null && row.Profile != _demo ? Visibility.Visible : Visibility.Collapsed;
         var canActivate = registered && CanActivateRegisteredPrinter(row!);
         RegisteredPrinterActions.Visibility = registered ? Visibility.Visible : Visibility.Collapsed;
         RemoveRegisteredPrinter.Visibility = removeShared && !manageSession ? Visibility.Visible : Visibility.Collapsed;

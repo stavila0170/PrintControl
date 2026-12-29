@@ -69,7 +69,9 @@ public sealed record Printer(string Name, string Driver, string Port, string Sta
             };
         }
     }
-    public string StateColor => DisplayStatus switch
+    public string StateColor => ColorForStatus(DisplayStatus);
+
+    public static string ColorForStatus(string status) => status switch
     {
         "Gata" => "#14785C",
         "Deconectată" or "Eroare" or "Blocaj hârtie" or "Fără hârtie" or "Capac deschis" or "Fără toner" => "#A73730",
