@@ -51,7 +51,7 @@ public sealed record MeshDevice(Uri Endpoint, string NodeId)
 
 public sealed record MeshStation(MeshDevice Device, string Name, string Dns, bool Online);
 
-public sealed class MeshCentralTarget : ITarget, IDisposable
+public sealed partial class MeshCentralTarget : ITarget, IDisposable
 {
     public const string MissingKitCode = "PC-KIT-MISSING";
     private readonly ClientWebSocket _socket;
@@ -333,7 +333,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
                 return await MeshCommandChannel.NetworkPrinterAsync(_socket, _device.NodeId, _machine, request, deadline.Token);
             }
             var command = TerminalBridge.Command(_machine, request, source);
-            var result = await MeshCommandChannel.PrintAsync(_socket, _device.NodeId, _kitFolder, command, deadline.Token);
+            var result = await MeshCommandChannel.PrintAsync(_socket, _device.NodeId, _kitFolder, command, deadline.Token, _historyRevision);
             if (result.Reply.Ok) _machine ??= result.Machine;
             return result.Reply;
         }
@@ -417,7 +417,7 @@ public sealed class MeshCentralTarget : ITarget, IDisposable
     private static string Base64(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
 }
 
-public static class MeshCommandChannel
+public static partial class MeshCommandChannel
 {
     private const int MaxMessage = 5 * 1024 * 1024;
     private const int MaxCommand = 65_535;
@@ -499,7 +499,7 @@ public static class MeshCommandChannel
     }
 
     public static async Task<TerminalReply> PrintAsync(WebSocket socket, string nodeId, string kitFolder,
-        TerminalCommand command, CancellationToken token)
+        TerminalCommand command, CancellationToken token, long historyRevision = 0)
     {
         var code = TerminalBridge.EncodeCommand(command);
         var path = Path.Combine(kitFolder, "PrintControl-Terminal.cmd").Replace("'", "''");
@@ -507,13 +507,15 @@ public static class MeshCommandChannel
         var runKit = $"& '{path}' executa '{code}'";
         var userMarker = $"PRINTCONTROL-USERS-{id}:";
         var registryMarker = $"PRINTCONTROL-PRINT-REGISTRY-{id}:";
+        var historyMarker = $"PRINTCONTROL-HISTORY-{id}:";
         var script = command.Request.Op == "inventory"
             ? WindowsTarget.ActiveUserLookup + "\n$activeUsers = Get-PrintControlActiveUsers\n" +
                 $"if ($null -ne $activeUsers) {{ '{userMarker}' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(" +
                 "(ConvertTo-Json -InputObject $activeUsers -Compress))) }\n" + WindowsTarget.PrinterRegistry +
                 "\n$printRegistry = @{ Shares = (Get-PrintControlShareNames); Connections = (Get-PrintControlRegisteredConnections) }\n" +
                 $"'{registryMarker}' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(" +
-                "(ConvertTo-Json -InputObject $printRegistry -Depth 4 -Compress)))\n" + runKit
+                "(ConvertTo-Json -InputObject $printRegistry -Depth 4 -Compress)))\n" +
+                MonitorInventoryScript(kitFolder, historyMarker, historyRevision) + "\n" + runKit
             : runKit;
         var runner = $"if (Test-Path -LiteralPath '{path}' -PathType Leaf) {{ {script} }} " +
             $"else {{ '{MeshCentralTarget.MissingKitCode}' }}";
@@ -527,7 +529,8 @@ public static class MeshCommandChannel
             if (command.Request.Op != "inventory" || !reply.Reply.Ok) return reply;
             var users = ReadInventoryAddon<string[]>(result, userMarker);
             var registry = ReadInventoryAddon<PrinterRegistrySnapshot>(result, registryMarker);
-            if (users is null && registry is null) return reply;
+            var monitor = ReadMonitor(result, historyMarker);
+            if (users is null && registry is null && monitor is null) return reply;
             var inventory = reply.Reply.Read<Inventory>();
             var shares = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var share in registry?.Shares ?? [])
@@ -536,6 +539,7 @@ public static class MeshCommandChannel
             inventory = inventory with
             {
                 ActiveUsers = users ?? inventory.ActiveUsers,
+                Monitor = monitor,
                 RegisteredConnections = registry?.Connections ?? inventory.RegisteredConnections,
                 Printers = shares.Count == 0 ? inventory.Printers : inventory.Printers.Select(printer =>
                     printer.Shared && string.IsNullOrWhiteSpace(printer.ShareName) && shares.TryGetValue(printer.Name, out var shareName)

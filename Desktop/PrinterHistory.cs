@@ -14,21 +14,38 @@ internal sealed class PrinterHistory(string directory)
     internal static PrinterHistory ForCurrentUser() => new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrintControl", "printer-history"));
 
-    internal void Record(string station, IEnumerable<Printer> printers, DateTimeOffset observedAt)
+    internal void Record(string station, IEnumerable<Printer> printers, DateTimeOffset observedAt, MonitorEvent[]? remote = null)
     {
         var observations = printers.Select(printer => (printer.Name, Status: printer.DisplayStatus))
             .Where(printer => !string.IsNullOrWhiteSpace(printer.Name) && IsTracked(printer.Status))
             .DistinctBy(printer => printer.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (observations.Length == 0) return;
+        var events = (remote ?? []).Where(item => IsTracked(item.Status) &&
+            !string.IsNullOrWhiteSpace(item.Name) && item.ObservedAt <= observedAt.AddMinutes(5))
+            .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (observations.Length == 0 && events.Length == 0) return;
 
         var path = StationPath(station);
         var snapshot = Load(path);
-        if (!observations.Any(observation => IsChange(snapshot, observation))) return;
+        if (events.Length == 0 && !observations.Any(observation => IsChange(snapshot, observation))) return;
 
         Directory.CreateDirectory(directory);
         using var writeLock = OpenWriteLock(path + ".lock");
         var histories = Load(path);
         var changed = false;
+        // A startup import can fill gaps between snapshots already saved by this operator.
+        foreach (var group in events)
+        {
+            var existing = histories.GetValueOrDefault(group.Key) ?? [];
+            var combined = group.Select(item => new PrinterHistoryEntry(item.ObservedAt.ToUniversalTime(), item.Status))
+                .Concat(existing).OrderBy(item => item.ObservedAt).DistinctBy(item => item.ObservedAt);
+            List<PrinterHistoryEntry> merged = [];
+            foreach (var entry in combined)
+                if (merged.Count == 0 || merged[^1].Status != entry.Status) merged.Add(entry);
+            if (merged.Count > EntriesPerPrinter) merged.RemoveRange(0, merged.Count - EntriesPerPrinter);
+            if (existing.SequenceEqual(merged)) continue;
+            histories[group.Key] = merged;
+            changed = true;
+        }
         foreach (var observation in observations)
         {
             if (!IsChange(histories, observation)) continue;

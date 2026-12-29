@@ -30,3 +30,13 @@ Accesul la un calculator prin MeshCentral permite administrarea acestuia. Imprim
 - Verifică dispozitivul în portal și confirmă că agentul este online.
 - Verifică dacă propriul cont poate folosi **Run Commands** pe dispozitivul selectat.
 - Confirmă calea kitului pe calculatorul administrat, apoi folosește **Reconectează** sau **Reîmprospătează**.
+
+## Monitorizare continuă prin kit
+
+În **Imprimante**, alege o stație Mesh conectată, selectează o imprimantă și apasă ceasul de lângă **Diagnostic**. Alege **Activează monitorizarea** și verifică numele stației înainte de confirmare. Activarea se face o singură dată pe stație și acoperă toate cozile locale vizibile monitorului. Pentru o imprimantă partajată, activează pe gazda care deține coada. Conexiunile din profilul unui utilizator pot fi invizibile monitorului.
+
+Este necesar acces administrativ prin Mesh și kitul standard 1.8.7 în `C:\Program Files\Print Control\Transport`. PrintControl adaugă modulul în `StatusMonitor` folosind runtime-ul existent. Sarcina vizibilă `PrintControl-PrinterStatus` rulează cu prioritate redusă sub Local Service și pornește la pornirea Windows. **Oprește monitorizarea** oprește și elimină sarcina. Modulul și istoricul rămân pe disc.
+
+Modulul așteaptă notificări de la Spooler fără interogări periodice prin Mesh. În `StatusMonitor\Data\history.json` salvează numele cozii, starea și ora observării. Limitele sunt 200 de stări pe coadă, 800 pe stație și 80 KiB în total. Se păstrează cele mai recente. Raportarea depinde de driver. Schimbările foarte scurte, cele dinaintea activării și cele din perioadele când PC-ul sau Spoolerul este oprit pot lipsi.
+
+La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.

@@ -26,3 +26,13 @@ Select the host and share the printer from its details pane. On the destination 
 ## If inventory is unavailable
 
 Check that the device is online and that your account can use **Run Commands** on it. Confirm the kit path on the managed PC, then reconnect or refresh from PrintControl.
+
+## Continuous monitoring with the kit
+
+In **Printers**, select a connected Mesh computer and a printer, then click the clock beside Diagnostics. Choose **Enable monitoring** and check the computer name before confirming. Enable once per computer for all local queues visible to the monitor. For a shared printer, enable it on the print host. Connections in a user profile may be invisible to the monitor.
+
+This requires administrative Mesh access and kit 1.8.7 in `C:\Program Files\Print Control\Transport`. PrintControl adds the module in `StatusMonitor` and uses the existing runtime. The visible `PrintControl-PrinterStatus` scheduled task runs at low priority as Local Service at Windows startup. **Stop monitoring** stops and unregisters the task, retaining the files and history.
+
+The module waits for Spooler notifications without polling Mesh. It stores only queue name, status and observation time in `StatusMonitor\Data\history.json`. It retains the most recent changes up to 200 per queue, 800 per computer and 80 KiB total. Reporting depends on the driver. Brief changes and events before activation or while Windows or the Spooler is down may be missed.
+
+At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.

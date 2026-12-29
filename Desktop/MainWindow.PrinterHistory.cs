@@ -19,9 +19,12 @@ public partial class MainWindow
         return $"remote:{profile.Label.ToUpperInvariant()}:{computer}";
     }
 
-    private void QueuePrinterHistory(Profile profile, Inventory inventory, DateTimeOffset observedAt)
+    private void QueuePrinterHistory(Profile profile, Inventory inventory, DateTimeOffset observedAt, bool includeLive,
+        MeshCentralTarget? source = null)
     {
-        if (_drainingPrinterHistory || profile == _demo || inventory.Printers.Length == 0) return;
+        var mesh = source ?? profile.Target as MeshCentralTarget;
+        var snapshot = mesh is null ? null : inventory.Monitor;
+        if (_drainingPrinterHistory || profile == _demo || inventory.Printers.Length == 0 && snapshot?.Entries is null) return;
         var station = HistoryStation(profile, inventory.Machine);
         var previous = _printerHistoryWrites.GetValueOrDefault(station) ?? Task.CompletedTask;
         _printerHistoryWrites[station] = SaveAsync(previous);
@@ -31,7 +34,8 @@ public partial class MainWindow
             await pending;
             try
             {
-                await Task.Run(() => _printerHistory.Record(station, inventory.Printers, observedAt));
+                await Task.Run(() => _printerHistory.Record(station, includeLive ? inventory.Printers : [], observedAt, snapshot?.Entries));
+                if (snapshot is { Entries: not null }) mesh!.AcknowledgeHistory(snapshot.Revision);
                 _printerHistoryWriteErrors.Remove(station);
             }
             catch (Exception error) when (PrinterHistory.IsStorageError(error))
@@ -57,6 +61,24 @@ public partial class MainWindow
         if (PrinterGrid.SelectedItem is not PrinterRow row || row.Profile == _demo) return;
         var station = HistoryStation(row.Profile, row.Machine);
         var history = new PrinterHistoryWindow(row.Printer.Name, row.Machine, ReadAsync) { Owner = this, Icon = Icon };
+        if (row.Profile.Portal is { } portal)
+        {
+            var current = _inventories.GetValueOrDefault(row.Profile);
+            if (row.Profile.Target is MeshCentralTarget { IsConnected: true } mesh &&
+                current is { Monitor: { } monitor, Admin: true } && current.Machine == row.Machine && row.SavedAt is null)
+            {
+                history.ConfigureMonitor(monitor.State, async enabled =>
+                {
+                    var state = await mesh.ConfigureHistoryAsync(row.Machine, enabled, _windowLifetime.Token);
+                    if (state is "Running" or "Waiting" or "Off" && row.Profile.Target == mesh &&
+                        _inventories.TryGetValue(row.Profile, out var latest))
+                        _inventories[row.Profile] = latest with { Monitor = new(state, 0, null) };
+                    return state;
+                });
+            }
+            else history.ConfigureMonitor(portal.KitFolder.TrimEnd('\\').Equals(PortalProfile.DefaultKitFolder,
+                StringComparison.OrdinalIgnoreCase) ? "Reconnect" : "Unsupported", null);
+        }
         history.ShowDialog();
 
         async Task<(PrinterHistoryEntry[] Entries, bool WriteFailed)> ReadAsync()

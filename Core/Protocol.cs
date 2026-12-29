@@ -39,6 +39,8 @@ public sealed record Inventory(string Machine, string Account, bool Admin, strin
     PrintPort[] Ports, Driver[] Drivers, string[] Warnings)
 {
     public string[]? ActiveUsers { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MonitorSnapshot? Monitor { get; init; }
     public string[]? RegisteredConnections { get; init; }
 }
 public sealed record Printer(string Name, string Driver, string Port, string Status, int? JobCount,

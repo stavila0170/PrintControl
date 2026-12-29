@@ -447,8 +447,9 @@ public partial class MainWindow : Window
         if (readable)
         {
             profile.LastInventoryReadAt = readAt;
-            if (observed && inventory.Spooler == "Running") QueuePrinterHistory(profile, inventory, readAt);
         }
+        if (observed && (readable && inventory.Spooler == "Running" || inventory.Monitor?.Entries is not null))
+            QueuePrinterHistory(profile, inventory, readAt, readable && inventory.Spooler == "Running");
         if (profile.Portal is not { } portal) return true;
         var latest = portal with { AgentOnline = true, KitAvailable = true };
         if (inventory.RegisteredConnections is { } connections &&
@@ -532,7 +533,12 @@ public partial class MainWindow : Window
                                 login.User, login.Password, cancellationToken);
                             var inventory = (await target.SendAsync(new("inventory"), cancellationToken)).Read<Inventory>();
                             if (_changedCredentialScopes.Contains(group.Key) || !PendingPortal(profile)) continue;
-                            if (!HasPrinterInventory(inventory)) throw new InvalidOperationException();
+                            if (!HasPrinterInventory(inventory))
+                            {
+                                if (target is MeshCentralTarget source && inventory.Monitor?.Entries is not null)
+                                    QueuePrinterHistory(profile, inventory, DateTimeOffset.Now, includeLive: false, source);
+                                throw new InvalidOperationException();
+                            }
                             profile.Target = target;
                             target = null;
                             profile.PortalSyncIssue = RecordInventory(profile, inventory, automatic: true)

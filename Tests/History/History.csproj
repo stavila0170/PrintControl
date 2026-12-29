@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>HistoryChecks</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Core/Core.csproj" />
+    <Compile Include="../../Desktop/PrinterHistory.cs" Link="PrinterHistory.cs" />
+    <Compile Include="../../StatusMonitor/*.cs" Link="Monitor/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
