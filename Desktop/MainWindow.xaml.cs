@@ -747,8 +747,9 @@ public partial class MainWindow : Window
             AllPrinters.IsChecked != true && _target.Target is not null;
         var manageSession = CanManageSharedPrinterSession(row);
         var removeShared = row is not null && RegisteredConnectionForRemoval(row) is not null;
-        PrinterActions.IsEnabled = manage || manageSession;
-        PrinterActions.Visibility = manage || manageSession ? Visibility.Visible : Visibility.Collapsed;
+        var canManage = manage || manageSession;
+        PrinterActions.IsEnabled = canManage;
+        PrinterActions.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
         LocalPrinterActions.Visibility = manage && _target == _local ? Visibility.Visible : Visibility.Collapsed;
         PrinterCleanupAction.Visibility = manage || removeShared && manageSession ? Visibility.Visible : Visibility.Collapsed;
         PrinterCleanupAction.ToolTip = removeShared ? UiText.Get("Elimină conexiunea partajată de pe acest PC") : UiText.Get("Pregătește eliminarea");
@@ -769,20 +770,25 @@ public partial class MainWindow : Window
         OpenPrinterTarget.ToolTip = openPrinterLabel;
         System.Windows.Automation.AutomationProperties.SetName(OpenPrinterTarget, openPrinterLabel);
         var registered = row is { RegistrationOnly: true };
-        PrinterHistoryAction.Visibility = row is not null && row.Profile != _demo ? Visibility.Visible : Visibility.Collapsed;
-        var canActivate = registered && CanActivateRegisteredPrinter(row!);
+        var hasHistory = row is not null && row.Profile != _demo;
+        PrinterHistoryAction.Visibility = hasHistory && canManage ? Visibility.Visible : Visibility.Collapsed;
+        ReadOnlyPrinterHistoryAction.Visibility = hasHistory && !canManage ? Visibility.Visible : Visibility.Collapsed;
+        var confirmed = row?.Activation?.Confirmed == true;
+        var canAccessRegistration = row is not null && CanAccessRegisteredPrinter(row);
+        var canActivate = canAccessRegistration && !confirmed;
         RegisteredPrinterActions.Visibility = registered ? Visibility.Visible : Visibility.Collapsed;
         RemoveRegisteredPrinter.Visibility = removeShared && !manageSession ? Visibility.Visible : Visibility.Collapsed;
+        ActivateRegisteredPrinter.Visibility = confirmed ? Visibility.Collapsed : Visibility.Visible;
         ActivateRegisteredPrinter.IsEnabled = canActivate;
-        DiagnoseSharedConnection.IsEnabled = canActivate;
+        DiagnoseSharedConnection.IsEnabled = canAccessRegistration;
         DiagnoseSharedConnection.Visibility = manageSession ? Visibility.Collapsed : Visibility.Visible;
-        RestartSpoolerBeforeActivation.Visibility = row?.Profile.Target is WindowsTarget ? Visibility.Visible : Visibility.Collapsed;
+        RestartSpoolerBeforeActivation.Visibility = !confirmed && row?.Profile.Target is WindowsTarget ? Visibility.Visible : Visibility.Collapsed;
         RestartSpoolerBeforeActivation.IsEnabled = canActivate;
         ActivateRegisteredPrinter.ToolTip = canActivate ? UiText.Get("Aplică imprimanta în sesiunile Windows deja deschise")
             : UiText.Get("Reconectează calculatorul prin Mesh sau WinRM pentru a activa imprimanta în sesiunea utilizatorului.");
         PrinterActivationMessage.Text = row?.RemovalNotice ?? row?.Activation?.Message ?? "";
         PrinterActivationMessage.Visibility = PrinterActivationMessage.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (registered && !canActivate && row!.Profile.Portal is not null)
+        if (registered && !canAccessRegistration && row!.Profile.Portal is not null)
             OpenPrinterTarget.Visibility = Visibility.Visible;
         SelectedName.Text = item?.Name ?? UiText.Get("Alege o imprimantă");
         RenderPrinterInfo(row);

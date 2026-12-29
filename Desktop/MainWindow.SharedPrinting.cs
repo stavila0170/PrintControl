@@ -22,7 +22,7 @@ public partial class MainWindow
             ? $@"\\{HostForPrinterShare(row.Profile, row.Machine)}\{row.Printer.ShareName}"
             : IsSharedPrinterAddress(row.Printer.Name) ? row.Printer.Name : null;
 
-    private static bool CanActivateRegisteredPrinter(PrinterRow row) => row.RegistrationOnly && row.SavedAt is null &&
+    private static bool CanAccessRegisteredPrinter(PrinterRow row) => row.RegistrationOnly && row.SavedAt is null &&
         SupportsSharedPrinting(row.Profile.Target) && SharedPrinting.ValidConnectionAddress(row.Printer.Name) &&
         !row.Profile.SharedPrinterRemovalNotices.ContainsKey(row.Printer.Name);
 
@@ -187,7 +187,7 @@ public partial class MainWindow
 
     private async void ActivateRegisteredPrinterClick(object sender, RoutedEventArgs e)
     {
-        if (_busy || PrinterGrid.SelectedItem is not PrinterRow row || !CanActivateRegisteredPrinter(row) ||
+        if (_busy || PrinterGrid.SelectedItem is not PrinterRow row || row.Activation?.Confirmed == true || !CanAccessRegisteredPrinter(row) ||
             row.Profile.Target is not { } target) return;
 
         var profile = row.Profile;
@@ -303,7 +303,7 @@ public partial class MainWindow
 
     private async void DiagnoseSharedConnectionClick(object sender, RoutedEventArgs e)
     {
-        if (_busy || PrinterGrid.SelectedItem is not PrinterRow row || !CanActivateRegisteredPrinter(row) ||
+        if (_busy || PrinterGrid.SelectedItem is not PrinterRow row || !CanAccessRegisteredPrinter(row) ||
             row.Profile.Target is not { } target) return;
 
         var connection = row.Printer.Name;

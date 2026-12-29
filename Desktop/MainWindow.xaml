@@ -2,6 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PrintControl" Icon="Assets/PrintControl.ico"
         Width="1250" Height="820" MinWidth="1010" MinHeight="650" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="13" Background="#F4F7FA">
+    <Window.Resources>
+        <Style x:Key="PrinterHistoryButton" TargetType="Button" BasedOn="{StaticResource PrinterAction}">
+            <Setter Property="ToolTip" Value="{loc:UiLabel Source='Istoricul stărilor imprimantei'}"/>
+            <Setter Property="AutomationProperties.Name" Value="{loc:UiLabel Source='Istoricul stărilor imprimantei'}"/>
+            <Setter Property="Content" Value="M11,2 A9,9 0 1 1 10.99,2 M11,6 V11 L14.5,13.5"/>
+        </Style>
+    </Window.Resources>
     <Grid Background="#F4F7FA">
         <Grid.ColumnDefinitions><ColumnDefinition Width="209"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Background="{StaticResource Navy}" Padding="17,24,17,18">
@@ -237,16 +244,10 @@
                                                  FontSize="12" Foreground="{StaticResource Muted}" Background="Transparent"
                                                  MinHeight="0" Padding="0" BorderThickness="0" Margin="0,3,0,0"/>
                                     </StackPanel>
-                                    <WrapPanel>
-                                        <Button x:Name="OpenPrinterTarget" Style="{StaticResource PrinterAction}" Click="OpenPrinterTargetClick"
+                                    <Button x:Name="OpenPrinterTarget" Style="{StaticResource PrinterAction}" Click="OpenPrinterTargetClick"
                                             ToolTip="{loc:UiLabel Source='Deschide calculatorul'}" AutomationProperties.Name="{loc:UiLabel Source='Deschide calculatorul'}"
                                             Content="M2,3 H15 V13 H2 Z M8.5,13 V17 M5,17 H12 M13,8 H21 M18,5 L21,8 L18,11"
                                             Width="53" HorizontalAlignment="Left" Visibility="Collapsed"/>
-                                        <Button x:Name="PrinterHistoryAction" Style="{StaticResource PrinterAction}" Click="PrinterHistoryClick"
-                                                ToolTip="{loc:UiLabel Source='Istoricul stărilor imprimantei'}" AutomationProperties.Name="{loc:UiLabel Source='Istoricul stărilor imprimantei'}"
-                                                Content="M11,2 A9,9 0 1 1 10.99,2 M11,6 V11 L14.5,13.5"
-                                                Width="53" Visibility="Collapsed"/>
-                                    </WrapPanel>
                                     <StackPanel x:Name="RegisteredPrinterActions" Visibility="Collapsed" Margin="0,3,0,0">
                                         <CheckBox x:Name="RestartSpoolerBeforeActivation" Margin="0,0,0,6"
                                                   AutomationProperties.Name="{loc:UiLabel Source='Repornește Spooler înainte de activare'}"
@@ -294,20 +295,24 @@
                                             <Button x:Name="ResumePrinterAction" Style="{StaticResource PrinterAction}" Click="QueueActionClick" Uid="resume"
                                                     ToolTip="{loc:UiLabel Source='Reia imprimarea'}" AutomationProperties.Name="{loc:UiLabel Source='Reia imprimarea'}"
                                                     Content="M7,4 L20,12 L7,20 Z"/>
-                                            <Button Style="{StaticResource PrinterAction}" Click="PrinterDiagnosticClick"
+                                            <Button x:Name="PrinterDiagnosticAction" Style="{StaticResource PrinterAction}" Click="PrinterDiagnosticClick"
                                                     ToolTip="{loc:UiLabel Source='Diagnostichează imprimanta'}" AutomationProperties.Name="{loc:UiLabel Source='Diagnostichează imprimanta'}"
                                                     Content="M10,3 A7,7 0 1 1 9.99,3 M15,15 L22,22 M5,10 H8 L9,7 L12,13 L14,10 H16"/>
+                                            <Button x:Name="PrinterHistoryAction" Style="{StaticResource PrinterHistoryButton}" Click="PrinterHistoryClick"
+                                                    Visibility="Collapsed"/>
                                             <Button x:Name="PrinterSpoolerAction" Style="{StaticResource PrinterAction}" Click="RestartClick"
                                                     ToolTip="{loc:UiLabel Source='Repornește Print Spooler'}" AutomationProperties.Name="{loc:UiLabel Source='Repornește Print Spooler'}"
                                                     Content="M4,8 V3 M4,8 H9 M4,8 A8,8 0 1 1 4,17 M9,15 H17 M10,11 H16 M11,7 H15"/>
-                                            <Button x:Name="SharePrinterAction" Style="{StaticResource PrinterAction}" Click="SharePrinterClick"
-                                                    ToolTip="{loc:UiLabel Source='Partajează imprimanta'}" AutomationProperties.Name="{loc:UiLabel Source='Partajează imprimanta'}" Visibility="Collapsed"
-                                                    Content="M8,6 V2 H16 V6 M7,13 H3 V6 H21 V13 H17 M7,10 H17 V15 H7 Z M12,15 V18 M5,21 V18 H19 V21 M10.5,21 H13.5 M3.5,21 H6.5 M17.5,21 H20.5"/>
                                             <Button x:Name="PrinterCleanupAction" Style="{StaticResource PrinterDangerAction}" Click="PrinterCleanupClick"
                                                     ToolTip="{loc:UiLabel Source='Pregătește eliminarea'}" AutomationProperties.Name="{loc:UiLabel Source='Pregătește eliminarea'}"
                                                     Content="M3,6 H21 M9,6 V3 H15 V6 M5,6 L6,21 H18 L19,6 M10,10 V17 M14,10 V17"/>
+                                            <Button x:Name="SharePrinterAction" Style="{StaticResource PrinterAction}" Click="SharePrinterClick"
+                                                    ToolTip="{loc:UiLabel Source='Partajează imprimanta'}" AutomationProperties.Name="{loc:UiLabel Source='Partajează imprimanta'}" Visibility="Collapsed"
+                                                    Content="M8,6 V2 H16 V6 M7,13 H3 V6 H21 V13 H17 M7,10 H17 V15 H7 Z M12,15 V18 M5,21 V18 H19 V21 M10.5,21 H13.5 M3.5,21 H6.5 M17.5,21 H20.5"/>
                                         </UniformGrid>
                                     </StackPanel>
+                                    <Button x:Name="ReadOnlyPrinterHistoryAction" Style="{StaticResource PrinterHistoryButton}" Click="PrinterHistoryClick"
+                                            Width="53" HorizontalAlignment="Left" Visibility="Collapsed"/>
                                 </StackPanel>
                             </ScrollViewer>
                         </Border>
