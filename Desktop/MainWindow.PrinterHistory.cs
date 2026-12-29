@@ -12,6 +12,7 @@ public partial class MainWindow
     private readonly HashSet<string> _printerHistoryWriteErrors = [];
     private bool _drainingPrinterHistory;
     private event Action<string>? HistoryChanged;
+    private readonly AutoResetEvent _retryPrintLog = new(false);
 
     private void ObserveLocalJobs(CancellationToken token)
     {
@@ -23,7 +24,7 @@ public partial class MainWindow
                 Publish(spooler.Initial(), spooler.Active);
                 while (!token.IsCancellationRequested)
                 {
-                    var changes = spooler.Wait(token);
+                    var changes = spooler.Wait(token, _retryPrintLog);
                     if (changes.Length != 0) Publish(changes, spooler.Active);
                 }
             }
@@ -167,7 +168,7 @@ public partial class MainWindow
                 history.ConfigureMonitor(monitor.State, async enabled =>
                 {
                     var state = await mesh.ConfigureHistoryAsync(row.Machine, enabled, _windowLifetime.Token);
-                    if (state is "Running" or "Waiting" or "Off" && row.Profile.Target == mesh &&
+                    if (state is "Running" or "RunningNoLog" or "Waiting" or "Off" && row.Profile.Target == mesh &&
                         _inventories.TryGetValue(row.Profile, out var latest))
                         _inventories[row.Profile] = latest with { Monitor = new(state, 0, null) };
                     return state;
@@ -175,6 +176,24 @@ public partial class MainWindow
             }
             else history.ConfigureMonitor(portal.KitFolder.TrimEnd('\\').Equals(PortalProfile.DefaultKitFolder,
                 StringComparison.OrdinalIgnoreCase) ? "Reconnect" : "Unsupported", null);
+        }
+        else if (row.Profile == _local)
+        {
+            try
+            {
+                using var log = new System.Diagnostics.Eventing.Reader.EventLogConfiguration(PrintLog.Channel);
+                if (!log.IsEnabled)
+                {
+                    log.IsEnabled = true;
+                    log.SaveChanges();
+                }
+                _retryPrintLog.Set();
+            }
+            catch (Exception error) when (error is System.Diagnostics.Eventing.Reader.EventLogException or
+                UnauthorizedAccessException or System.Security.SecurityException or Win32Exception or InvalidOperationException)
+            {
+                history.LocalLogWarning.Visibility = Visibility.Visible;
+            }
         }
         void Refresh(string updated)
         {

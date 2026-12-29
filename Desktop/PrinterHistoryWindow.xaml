@@ -12,7 +12,9 @@
         <StackPanel Margin="0,0,0,12">
             <TextBlock x:Name="PrinterTitle" FontWeight="SemiBold" FontSize="20" TextWrapping="Wrap"/>
             <TextBlock x:Name="MachineLabel" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
-            <TextBlock Text="{loc:UiLabel Source='Ora lucrării indică începutul observat. „≤” indică o lucrare deja începută. Durata și paginile se bazează pe datele Windows. „—” indică date indisponibile.'}"
+            <TextBlock x:Name="LocalLogWarning" Foreground="#B74120" TextWrapping="Wrap" Visibility="Collapsed"
+                       Text="{loc:UiLabel Source='Jurnalul PrintService nu a putut fi activat. Verifică drepturile de administrator.'}"/>
+            <TextBlock Text="{loc:UiLabel Source='„≤” indică o lucrare deja începută. Dacă Windows raportează doar finalul, se afișează ora finalizării. „—” indică date indisponibile.'}"
                        Style="{StaticResource Caption}" Margin="0,7,0,0"/>
             <Border x:Name="MonitorPanel" Visibility="Collapsed" Style="{StaticResource Card}" Padding="11" Margin="0,12,0,0">
                 <DockPanel>

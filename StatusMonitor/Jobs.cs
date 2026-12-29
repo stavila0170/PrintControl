@@ -9,6 +9,53 @@ internal sealed class Jobs
     private readonly Dictionary<uint, JobDelta> _known = [];
     private readonly Dictionary<uint, MonitorEvent> _active = [];
     private readonly Dictionary<uint, MonitorEvent> _ended = [];
+    private readonly Dictionary<uint, MonitorEvent> _recent = [];
+    private readonly HashSet<uint> _confirmed = [];
+    private static bool Same(string? a, string b) => StringComparer.OrdinalIgnoreCase.Equals(a, b);
+
+    // A short job may have disappeared by the time PrintService delivers its confirmation.
+    private void Remember(uint id, MonitorEvent entry)
+    {
+        if (_recent.Count >= 256)
+        {
+            var oldest = _recent.MinBy(pair => pair.Value.FinishedAt).Key;
+            _recent.Remove(oldest);
+            _confirmed.Remove(oldest);
+        }
+        _recent[id] = entry;
+    }
+
+    internal MonitorEvent[] Confirm(IEnumerable<MonitorEvent> reports)
+    {
+        List<MonitorEvent> changed = [];
+        foreach (var report in reports)
+        {
+            if (report.JobId is not uint id || report.FinishedAt is not { } finish) continue;
+            var previous = _active.GetValueOrDefault(id) ?? _ended.GetValueOrDefault(id) ?? _recent.GetValueOrDefault(id);
+            if (previous is not null && (!Same(previous.Name, report.Name) ||
+                previous.ObservedAt > finish.AddSeconds(2) ||
+                previous.FinishedAt is { } end && Math.Abs((finish - end).TotalSeconds) > 90)) previous = null;
+            var known = _known.GetValueOrDefault(id);
+            var document = Same(known?.Printer, report.Name) ? known?.Document : null;
+            var entry = (previous ?? report) with
+            {
+                Status = "Imprimată",
+                FinishedAt = previous is { Status: "Imprimată" } ? previous.FinishedAt :
+                    previous is not null && finish < previous.ObservedAt ? previous.ObservedAt : finish,
+                Pages = report.Pages ?? previous?.Pages,
+                Document = previous?.Document ?? document ?? report.Document
+            };
+            if (Same(known?.Printer, report.Name) && (previous != null || !_active.ContainsKey(id) && !_ended.ContainsKey(id)))
+            {
+                _active.Remove(id);
+                _ended[id] = entry;
+            }
+            else Remember(id, entry);
+            _confirmed.Add(id);
+            if (entry != previous) changed.Add(entry);
+        }
+        return [.. changed];
+    }
     internal string[] Active => _active.Values.Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     // A job's title can arrive before its first printing signal or after its page counter.
@@ -26,11 +73,19 @@ internal sealed class Jobs
                 Document = update.Document ?? old?.Document
             };
             _known[job.Id] = job;
+            if (job.Printer != null && _recent.Remove(job.Id, out var recent) &&
+                !_active.ContainsKey(job.Id))
+            {
+                if (_confirmed.Contains(job.Id) && Same(recent.Name, job.Printer) && recent.FinishedAt >= now.AddSeconds(-5))
+                    _ended[job.Id] = recent;
+                else _confirmed.Remove(job.Id);
+            }
             if (string.IsNullOrWhiteSpace(job.Printer) || job.Flags is not uint flags) continue;
             _active.TryGetValue(job.Id, out var previous);
             if (_ended.TryGetValue(job.Id, out var ended))
             {
-                if ((flags & Printing) == 0 || (flags & (Printed | Complete | Removed)) != 0)
+                if ((flags & Printing) == 0 || (flags & (Printed | Complete | Removed)) != 0 ||
+                    _confirmed.Contains(job.Id) && ended.FinishedAt >= now.AddSeconds(-5))
                 {
                     var final = ended with
                     {
@@ -42,6 +97,7 @@ internal sealed class Jobs
                     continue;
                 }
                 _ended.Remove(job.Id);
+                _confirmed.Remove(job.Id);
             }
             var finished = (flags & (Printed | Complete | Removed)) != 0;
             if (previous is null)
@@ -73,9 +129,12 @@ internal sealed class Jobs
             foreach (var id in _known.Keys.Where(id => !present.Contains(id)).ToArray())
             {
                 _known.Remove(id);
-                _ended.Remove(id);
+                if (_ended.Remove(id, out var ended)) Remember(id, ended);
                 if (_active.Remove(id, out var entry))
+                {
                     changed[id] = entry with { Status = "Final neconfirmat", FinishedAt = now };
+                    Remember(id, changed[id]);
+                }
             }
         }
         return [.. changed.Values];

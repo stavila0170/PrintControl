@@ -30,19 +30,26 @@ internal sealed class Spooler : IDisposable
             var options = new NotifyOptions { Version = 2, Count = 2, Types = _type };
             _signal = FindFirstPrinterChangeNotification(_server, 1 | 4 | 0x100 | 0x400, 0, ref options);
             if (_signal == Invalid) throw new Win32Exception();
+            _log = new PrintLog();
         }
         catch { Dispose(); throw; }
     }
 
     private readonly Jobs _jobs = new();
+    private readonly PrintLog _log;
+    internal bool LogActive => _log.Listening;
     internal string[] Active => _jobs.Active;
     internal MonitorEvent[] Initial() => _jobs.Apply(Read(true, out _), DateTimeOffset.UtcNow, snapshot: true, initial: true);
 
-    internal MonitorEvent[] Wait(CancellationToken token = default)
+    internal MonitorEvent[] Wait(CancellationToken token = default, WaitHandle? retryLog = null)
     {
         using var changed = new EventWaitHandle(false, EventResetMode.AutoReset);
         changed.SafeWaitHandle = new Microsoft.Win32.SafeHandles.SafeWaitHandle(_signal, ownsHandle: false);
-        if (WaitHandle.WaitAny([token.WaitHandle, changed]) == 0) throw new OperationCanceledException(token);
+        var ready = WaitHandle.WaitAny(retryLog is null ? [token.WaitHandle, changed, _log.Signal] :
+            [token.WaitHandle, changed, _log.Signal, retryLog]);
+        if (ready == 0) throw new OperationCanceledException(token);
+        if (ready == 2) return _jobs.Confirm(_log.Drain());
+        if (ready == 3) { _log.Subscribe(); return []; }
         var now = DateTimeOffset.UtcNow;
         var events = _jobs.Apply(Read(false, out var flags), now);
         // DELETE_JOB may not carry the job ID. Resolve departures using a full Spooler snapshot.
@@ -135,6 +142,7 @@ internal sealed class Spooler : IDisposable
 
     public void Dispose()
     {
+        _log?.Dispose();
         if (_signal != Invalid) FindClosePrinterChangeNotification(_signal);
         ClosePrinter(_server);
         Marshal.FreeHGlobal(_type);

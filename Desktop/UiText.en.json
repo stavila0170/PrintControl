@@ -1,4 +1,10 @@
 {
+  "Jurnalul PrintService nu a putut fi activat. Verifică drepturile de administrator.": "Could not enable the PrintService log. Check your administrator permissions.",
+  "„≤” indică o lucrare deja începută. Dacă Windows raportează doar finalul, se afișează ora finalizării. „—” indică date indisponibile.": "“≤” marks a job already in progress. When Windows reports only completion, its time is shown. A dash indicates missing data.",
+  "Monitorizare activă prin Spooler și PrintService (307), inclusiv titlurile raportate de Windows.": "Monitoring is active through Spooler and PrintService (307), including titles reported by Windows.",
+  "Doar Spooler este activ. Verifică accesul monitorului la jurnalul PrintService și repornește monitorizarea.": "Only Spooler is active. Check the monitor’s access to the PrintService log and restart monitoring.",
+  "Actualizează monitorul pentru a înregistra și lucrările din jurnalul Windows PrintService (307).": "Update the monitor to also record jobs from the Windows PrintService log (307).",
+  "Activezi monitorizarea tuturor cozilor locale pe {0}? Monitorul pornește acum și la pornirea Windows. Jurnalul PrintService/Operational rămâne activ și după oprirea monitorului. Istoricul salvat pe stație și importat prin Mesh poate include titluri cu date sensibile.": "Enable monitoring for all local print queues on {0}? The monitor starts now and at Windows startup. The PrintService/Operational log stays enabled after monitoring stops. History saved on the computer and imported through Mesh may include sensitive job titles.",
   "Ora indică momentul observării stării în inventar sau de către monitorul stației.": "Time indicates when the inventory or the station monitor observed the status.",
   "Monitorizare continuă pe această stație": "Continuous monitoring on this computer",
   "Activează monitorizarea": "Enable monitoring",

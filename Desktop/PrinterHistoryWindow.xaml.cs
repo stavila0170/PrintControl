@@ -24,16 +24,17 @@ internal partial class PrinterHistoryWindow : Window
         Height = 575;
         MinHeight = 470;
         MonitorPanel.Visibility = Visibility.Visible;
-        var upgradeAvailable = state is "Legacy" or "RunningV2" or "WaitingV2";
-        _enabled = upgradeAvailable || state is "Running" or "Waiting";
+        var upgradeAvailable = state is "Legacy" or "RunningV2" or "WaitingV2" or "RunningV3" or "WaitingV3";
+        _enabled = upgradeAvailable || state is "Running" or "Waiting" or "RunningNoLog";
         UpgradeMonitor.Visibility = upgradeAvailable && configure is not null ? Visibility.Visible : Visibility.Collapsed;
         MonitorToggle.Visibility = configure is not null && (_enabled || state == "Off")
             ? Visibility.Visible : Visibility.Collapsed;
         MonitorToggle.Content = UiText.Get(_enabled ? "Oprește monitorizarea" : "Activează monitorizarea");
         MonitorMessage.Text = UiText.Get(state switch
         {
-            "Running" => "Monitorizarea este activă și include titlurile lucrărilor raportate de Windows.",
-            "Legacy" or "RunningV2" or "WaitingV2" => "Actualizează monitorul pentru a include titlurile documentelor și paginilor web.",
+            "Running" => "Monitorizare activă prin Spooler și PrintService (307), inclusiv titlurile raportate de Windows.",
+            "RunningNoLog" => "Doar Spooler este activ. Verifică accesul monitorului la jurnalul PrintService și repornește monitorizarea.",
+            _ when upgradeAvailable => "Actualizează monitorul pentru a înregistra și lucrările din jurnalul Windows PrintService (307).",
             "Waiting" => "Monitorul este instalat, dar nu a confirmat conectarea la Spooler. Reîmprospătează inventarul.",
             "Off" => "Oprită. Se păstrează istoricul colectat.",
             "Reconnect" => "Reconectează stația cu acces administrativ pentru a verifica monitorizarea.",
@@ -50,7 +51,7 @@ internal partial class PrinterHistoryWindow : Window
         var enable = !_enabled || sender == UpgradeMonitor;
         var question = !enable
             ? UiText.Format($"Oprești monitorizarea tuturor cozilor locale de pe {MachineLabel.Text}? Istoricul existent se păstrează.")
-            : UiText.Format($"Activezi monitorizarea cu titluri pe {MachineLabel.Text} pentru toate cozile locale? Monitorul pornește acum și la pornirea Windows. Istoricul salvat pe stație și importat prin Mesh va include titlurile lucrărilor, care pot conține date sensibile.");
+            : UiText.Format($"Activezi monitorizarea tuturor cozilor locale pe {MachineLabel.Text}? Monitorul pornește acum și la pornirea Windows. Jurnalul PrintService/Operational rămâne activ și după oprirea monitorului. Istoricul salvat pe stație și importat prin Mesh poate include titluri cu date sensibile.");
         if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _changing = true;

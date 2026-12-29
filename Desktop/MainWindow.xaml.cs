@@ -452,11 +452,11 @@ public partial class MainWindow : Window
         _inventories[profile] = inventory;
         if (profile.Portal is not null)
         {
-            if (inventory.Monitor is not { State: "Running" or "RunningV2" }) profile.Printing.Clear();
+            if (inventory.Monitor is not { State: "Running" or "RunningV2" or "RunningV3" or "RunningNoLog" }) profile.Printing.Clear();
             else if (inventory.Monitor.Entries is { } events)
                 profile.Printing = events.Where(item => item.JobId.HasValue && item.Status == "Se imprimă")
                     .Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (observed && inventory.Monitor is { State: "Running" or "RunningV2" } monitor)
+            if (observed && inventory.Monitor is { State: "Running" or "RunningV2" or "RunningV3" or "RunningNoLog" } monitor)
                 ObserveCompletions(profile, monitor.Entries);
         }
         else if (observed && profile == _local) ObserveCompletions(profile, null);

@@ -37,11 +37,15 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
-### Print jobs in 1.8.68
+### Print jobs in 1.8.69
 
-If monitoring was enabled with 1.8.63 or 1.8.64, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
+If monitoring was enabled in an earlier version, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.
 
 **Printing** appears when Windows signals printing. Queued jobs alone do not trigger it. On Mesh computers, recording happens locally. The display updates at the next inventory read. While the **Printers** page is visible, PrintControl checks the selected remote computer every 2 seconds. It skips a check if the previous one is still running. Switching pages or minimizing the window pauses these checks. **This PC** keeps its 3-second interval and **All computers** keeps its 10-second interval. Connecting through Mesh, selecting a Mesh computer or refreshing it manually allows up to 15 seconds for the inventory to arrive.
+
+PrintControl monitors new Windows PrintService/Operational events (307) alongside the print queue. This covers jobs from Word, browsers and other applications even if the queue notification was missed. Matching reports update one job. If Windows reports only completion, the time shown is the completion time and the duration is unavailable. Titles and page counts depend on Windows. No document contents or browser history are read. If neither source reports the job, PrintControl cannot reconstruct it.
+
+Opening local history enables the log if permitted. On Mesh computers, updating or enabling the monitor enables the log after confirmation. Windows keeps the log enabled after monitoring stops. Check that both Spooler and PrintService (307) appear in history before testing. The monitor records new events only.
 
 Each time you request a test page from PrintControl, the operator PC saves a **Test page · PrintControl** entry. **Test requested** changes to **Test sent** if the command was accepted or **Test unconfirmed** if it failed. The result is visible for 5 seconds when the queue is ready. Windows job details appear separately when available. An accepted command does not confirm physical output. No kit reinstall is required.
 

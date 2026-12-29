@@ -41,11 +41,15 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
-### Lucrări de imprimare în 1.8.68
+### Lucrări de imprimare în 1.8.69
 
-Dacă ai activat monitorizarea cu 1.8.63 sau 1.8.64, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
+Dacă ai activat monitorizarea într-o versiune anterioară, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.
 
 **Se imprimă** apare la semnalul de imprimare. O lucrare care doar așteaptă în coadă nu este suficientă. Pe stațiile Mesh monitorul înregistrează local, iar afișarea se actualizează la următoarea citire. Cât timp pagina **Imprimante** este vizibilă, PrintControl verifică stația remote selectată la fiecare 2 secunde. Dacă încă așteaptă răspunsul, sare peste următoarea verificare. La minimizare sau la schimbarea paginii, verificările periodice se opresc. **Acest PC** păstrează intervalul de 3 secunde, iar **Toate calculatoarele** pe cel de 10 secunde. La conectare, la selectarea stației și la reîmprospătarea manuală prin Mesh, limita de așteptare este de 15 secunde.
+
+PrintControl urmărește evenimentele noi 307 din PrintService/Operational împreună cu notificările cozii. Astfel poate înregistra lucrări din Word, browser sau alte aplicații chiar și când a ratat notificarea din coadă. Rapoartele pentru aceeași lucrare se reunesc. Dacă Windows transmite doar finalizarea, vezi ora finalizării și „—” la durată. Titlul și numărul de pagini depind de Windows. PrintControl nu citește conținutul documentelor sau istoricul browserului. Dacă ambele surse lipsesc, lucrarea nu poate fi reconstituită.
+
+La deschiderea istoricului local, aplicația activează jurnalul dacă are permisiuni. Pe stațiile Mesh, activarea sau actualizarea monitorului pornește jurnalul după confirmare. Windows păstrează jurnalul activ și după oprirea monitorului. Înainte de probă, verifică dacă istoricul indică atât Spooler, cât și PrintService (307). Monitorul preia doar evenimente noi.
 
 Când apeși **Printează pagină de test** în PrintControl, istoricul de pe PC-ul operatorului adaugă o singură înregistrare **Pagină de test · PrintControl** pentru fiecare apăsare. **Test solicitat** devine **Test trimis** dacă operația a fost acceptată sau **Test neconfirmat** dacă a apărut o eroare. Pe o coadă disponibilă, rezultatul se vede timp de 5 secunde. Dacă Windows raportează lucrarea, o vezi separat cu datele disponibile. O comandă acceptată nu confirmă imprimarea fizică. Nu este necesară reinstalarea kitului.
 

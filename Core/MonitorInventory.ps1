@@ -17,9 +17,14 @@
                 catch { if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) { $state = 'Running' } }
             }
         }
-        if ($state -ne 'Off' -and ![IO.File]::Exists((Join-Path $dir 'jobs-v3'))) {
-            if ([IO.File]::Exists((Join-Path $dir 'jobs-v2'))) { $state += 'V2' }
+        if ($state -ne 'Off' -and ![IO.File]::Exists((Join-Path $dir 'jobs-v4'))) {
+            if ([IO.File]::Exists((Join-Path $dir 'jobs-v3'))) { $state += 'V3' }
+            elseif ([IO.File]::Exists((Join-Path $dir 'jobs-v2'))) { $state += 'V2' }
             else { $state = 'Legacy' }
+        } elseif ($state -eq 'Running') {
+            $state = 'RunningNoLog'
+            try { [IO.File]::OpenRead((Join-Path $data 'print-log')).Dispose() }
+            catch { if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) { $state = 'Running' } }
         }
         $file = [IO.FileInfo]::new((Join-Path $data 'history.json'))
         if (!$file.Exists) { $prefix + $state + '::'; return }

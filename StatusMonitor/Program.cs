@@ -17,11 +17,14 @@ internal static class Program
                 using var subscription = new Spooler();
                 journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow, subscription.Initial(), reset: true);
                 // The file is locked only while the Winspool subscription is live.
+                using var logLease = subscription.LogActive ? new FileStream(Path.Combine(directory, "print-log"),
+                    FileMode.OpenOrCreate, FileAccess.Write, FileShare.None) : null;
                 using var lease = new FileStream(Path.Combine(directory, "watching"), FileMode.OpenOrCreate,
                     FileAccess.Write, FileShare.None);
                 while (true)
                 {
                     var changes = subscription.Wait();
+                    if (!subscription.LogActive) logLease?.Dispose();
                     journal.Observe(Spooler.ReadLocal(), DateTimeOffset.UtcNow, changes);
                     Thread.Sleep(50);
                     retrySeconds = 5;

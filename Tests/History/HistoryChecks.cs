@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using PrintControl;
 using PrintControl.StatusMonitor;
+using Jobs = PrintControl.StatusMonitor.Jobs;
 
 internal static class HistoryChecks
 {
@@ -34,6 +35,43 @@ internal static class HistoryChecks
             Check(Invoke("ReadMonitor", "marker:Running:123:", "marker:") is MonitorSnapshot { Entries: null }, "unchanged");
             Check(Invoke("ReadMonitor", "old", "marker:") == null, "old kit");
             var store = new PrinterHistory(folder);
+            var xml = $"""
+                <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+                  <System><Provider Name="Microsoft-Windows-PrintService"/><EventID>307</EventID>
+                  <TimeCreated SystemTime="{start.UtcDateTime:O}"/></System>
+                  <UserData><DocumentPrinted xmlns="http://manifests.microsoft.com/win/2005/08/windows/printing/spooler/core/events">
+                  <Param1>23</Param1><Param2>Pagina ă</Param2><Param3>ignored</Param3><Param4>ignored</Param4>
+                  <Param5>{queue}</Param5><Param6>USB001</Param6><Param7>4096</Param7><Param8>2</Param8>
+                  </DocumentPrinted></UserData>
+                </Event>
+                """;
+            var report = PrintLog.Parse(xml)!;
+            Check(report is { JobId: 23, Pages: 2, Partial: true, Document: "Pagina ă", Name: queue } &&
+                report.ObservedAt == start && report.FinishedAt == start, "307 fields");
+            Check(PrintLog.Parse(xml.Replace(">307<", ">308<")) == null && PrintLog.Parse("<broken") == null &&
+                PrintLog.Parse(xml.Replace("Pagina ă", "https://example.org").Replace(">2<", ">0<")) is
+                { Pages: null, Document: null }, "ignore unrelated events and unavailable fields");
+            var fast = new Jobs();
+            var only = fast.Confirm([report, report]);
+            store.Record("307", [], DateTimeOffset.UtcNow, only);
+            Check(only.Length == 1 && store.Read("307", queue).Single() is { Duration: "—", Pages: 2 },
+                "log without spooler does not fabricate duration");
+            Check(fast.Apply([new(23, queue, 16)], start.AddSeconds(1)).Length == 0 &&
+                fast.Apply([new(23, queue, 128)], start.AddSeconds(2)).Length == 0, "log followed by late spooler");
+            var delayed = new Jobs();
+            var opening = delayed.Apply([new(23, queue, 16, Document: "Word.docx")], start.AddSeconds(-6));
+            store.Record("merge", [], DateTimeOffset.UtcNow, opening);
+            store.Record("merge", [], DateTimeOffset.UtcNow, delayed.Apply([], start.AddSeconds(-1), snapshot: true));
+            store.Record("merge", [], DateTimeOffset.UtcNow, delayed.Confirm([report]));
+            Check(store.Read("merge", queue).Single() is { Status: "Imprimată", Duration: "00:00:06",
+                Pages: 2, Document: "Word.docx" }, "307 after queue removal");
+            var other = new Jobs();
+            other.Apply([new(23, "B", 16)], start.AddSeconds(-2));
+            Check(other.Confirm([report]).Single().Name == queue && other.Active.Single() == "B", "queue isolation");
+            Check(delayed.Confirm([report with { ObservedAt = start.AddHours(1), FinishedAt = start.AddHours(1) }])
+                .Single().Document == report.Document, "job ID reuse after expiry");
+            foreach (var state in new[] { "RunningV3", "WaitingV3", "RunningNoLog" })
+                Check((Invoke("ReadMonitor", $"marker:{state}::", "marker:") as MonitorSnapshot)?.State == state, "monitor states");
             var printer = new Printer(queue, "", "", "Normal", 0, false, false, false, null);
             store.Record("pc", [printer], start.AddSeconds(6));
             for (var i = 0; i < 2; i++) store.Record("pc", [printer], start.AddSeconds(8), result.Entries);

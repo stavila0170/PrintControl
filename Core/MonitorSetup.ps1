@@ -4,13 +4,15 @@ $kit = 'C:\Program Files\Print Control\Transport'
 $dir = Join-Path $kit 'StatusMonitor'
 $data = Join-Path $dir 'Data'
 $enabled = Join-Path $dir 'enabled'
-$module = Join-Path $dir 'PrintControl.StatusMonitor.v3.dll'
+$module = Join-Path $dir 'PrintControl.StatusMonitor.v4.dll'
+$v3Module = Join-Path $dir 'PrintControl.StatusMonitor.v3.dll'
 $previousModule = Join-Path $dir 'PrintControl.StatusMonitor.v2.dll'
 $legacy = Join-Path $dir 'PrintControl.StatusMonitor.dll'
-$version = Join-Path $dir 'jobs-v3'
+$version = Join-Path $dir 'jobs-v4'
 $runtime = Join-Path $kit 'Runtime\dotnet.exe'
 $config = Join-Path $kit 'PrintControl.Terminal.runtimeconfig.json'
 $arguments = 'exec --runtimeconfig "' + $config + '" "' + $module + '"'
+$v3Arguments = 'exec --runtimeconfig "' + $config + '" "' + $v3Module + '"'
 $oldArguments = 'exec --runtimeconfig "' + $config + '" "' + $legacy + '"'
 $previousArguments = 'exec --runtimeconfig "' + $config + '" "' + $previousModule + '"'
 $name = 'PrintControl-PrinterStatus'
@@ -18,7 +20,7 @@ $mode = '__MODE__'
 try {
     if ($env:COMPUTERNAME -ne [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__MACHINE__'))) { throw 'machine' }
     foreach ($path in @('C:\Program Files', 'C:\Program Files\Print Control', $kit, $dir, $data, $module, $enabled,
-                        (Join-Path $kit 'Runtime'), $config, $runtime, $version, $legacy, $previousModule)) {
+                        (Join-Path $kit 'Runtime'), $config, $runtime, $version, $legacy, $previousModule, $v3Module)) {
         $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
         if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'path' }
     }
@@ -26,7 +28,7 @@ try {
     $serviceSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-19')
     $serviceName = $serviceSid.Translate([Security.Principal.NTAccount]).Value
     if ($task -and (@($task.Actions).Count -ne 1 -or $task.Actions.Execute -ne $runtime -or
-            $task.Actions.Arguments -notin @($arguments,$oldArguments,$previousArguments) -or $task.Actions.WorkingDirectory -ne $dir -or
+            $task.Actions.Arguments -notin @($arguments,$oldArguments,$previousArguments,$v3Arguments) -or $task.Actions.WorkingDirectory -ne $dir -or
             $task.Principal.UserId -notin @($serviceSid.Value,$serviceName,$serviceName.Split('\')[-1]))) { throw 'conflict' }
     if ($mode -eq 'stop') {
         if ($task) {
@@ -61,7 +63,7 @@ try {
     }
     if ((Get-FileHash -LiteralPath $module -Algorithm SHA256).Hash -ne $digest) { throw 'conflict' }
     $action = New-ScheduledTaskAction -Execute $runtime -Argument $arguments -WorkingDirectory $dir
-    if ($task -and $task.Actions.Arguments -in @($oldArguments,$previousArguments)) {
+    if ($task -and $task.Actions.Arguments -in @($oldArguments,$previousArguments,$v3Arguments)) {
         Stop-ScheduledTask -InputObject $task
         try {
             for ($i=0; $i -lt 25; $i++) {
@@ -80,15 +82,28 @@ try {
         $principal = New-ScheduledTaskPrincipal -UserId $serviceName -LogonType ServiceAccount -RunLevel Limited
         Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'PrintControl local printer status history. Disable from Printer history in PrintControl.' | Out-Null
     }
+    try {
+        $channel = [System.Diagnostics.Eventing.Reader.EventLogConfiguration]::new('Microsoft-Windows-PrintService/Operational')
+        try {
+            if (!$channel.IsEnabled) { $channel.IsEnabled = $true; $channel.SaveChanges() }
+        } finally { $channel.Dispose() }
+    } catch { } # Winspool can still operate under a restrictive log policy.
     [IO.File]::WriteAllText($enabled, '1')
-    [IO.File]::WriteAllText($version, '3')
+    [IO.File]::WriteAllText($version, '4')
     Start-ScheduledTask -TaskName $name -TaskPath '\'
     $watch = Join-Path $data 'watching'
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Milliseconds 300
         if ([IO.File]::Exists($watch)) {
             try { [IO.File]::OpenRead($watch).Dispose() }
-            catch { if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) { $prefix + 'Running'; return } }
+            catch {
+                if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) {
+                    try { [IO.File]::OpenRead((Join-Path $data 'print-log')).Dispose() }
+                    catch { if (($_.Exception.GetBaseException().HResult -band 65535) -eq 32) { $prefix + 'Running'; return } }
+                    $prefix + 'RunningNoLog'
+                    return
+                }
+            }
         }
     }
     $prefix + 'Waiting'

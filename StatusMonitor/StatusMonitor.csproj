@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <UseAppHost>false</UseAppHost>
     <SelfContained>false</SelfContained>
-    <AssemblyName>PrintControl.StatusMonitor.v3</AssemblyName>
-    <Version>3.0.0</Version>
+    <AssemblyName>PrintControl.StatusMonitor.v4</AssemblyName>
+    <Version>4.0.0</Version>
   </PropertyGroup>
 </Project>
