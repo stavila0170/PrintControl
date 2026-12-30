@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace PrintControl;
 
@@ -21,7 +23,8 @@ public partial class MainWindow
 
 internal partial class UsbWindow : Window
 {
-    private sealed record Snapshot(string Machine, bool Admin, int Missing, Device[] Rows, bool CycleConfirmed);
+    private sealed record Snapshot(string Machine, bool Admin, int Missing, Device[] Rows, bool CycleConfirmed,
+        string? Stamp, bool Unchanged);
     private sealed record Device(string Id, string Name, string Port, string Kind, string Service,
         string State, int Code, bool Allowed, string? Parent, string? Controller, string? Maker, string? Description, int Cycle)
     {
@@ -41,6 +44,11 @@ internal partial class UsbWindow : Window
     private readonly ITarget _target;
     private Snapshot? _data;
     private bool _reading, _changing;
+    private readonly DispatcherTimer _watch = new();
+    private HwndSource? _source;
+    private bool _stale, _confirming, _pendingChange;
+    private Task _poll = Task.CompletedTask;
+    private DateTime _fullRead;
     private readonly CancellationTokenSource _closed = new();
 
     internal UsbWindow(ITarget target, string label)
@@ -78,9 +86,95 @@ internal partial class UsbWindow : Window
                 if (e.OriginalSource is not TextBox) e.Handled = true;
             };
         }
-        Loaded += async (_, _) => await Read("usbList");
+        _watch.Tick += async (_, _) =>
+        {
+            _watch.Stop();
+            if (!_reading && _poll.IsCompleted && CanPoll()) await (_poll = Poll());
+            Schedule();
+        };
+        Loaded += async (_, _) =>
+        {
+            if (_target is WindowsTarget { IsLocal: true })
+            {
+                _source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+                _source?.AddHook(DeviceChange);
+            }
+            await Read("usbList");
+        };
         Closing += (_, e) => e.Cancel = _changing;
-        Closed += (_, _) => _closed.Cancel();
+        Closed += (_, _) =>
+        {
+            _watch.Stop();
+            _source?.RemoveHook(DeviceChange);
+            _closed.Cancel();
+        };
+    }
+
+    private bool CanPoll() => IsVisible && WindowState != WindowState.Minimized && !_confirming &&
+        !Branches.ContextMenu.IsOpen && !Devices.ContextMenu.IsOpen && !_closed.IsCancellationRequested;
+
+    private IntPtr DeviceChange(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x219 && wParam.ToInt32() is 7 or 0x8000 or 0x8004)
+        {
+            _pendingChange = true;
+            Schedule();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void Schedule()
+    {
+        _watch.Stop();
+        if (_closed.IsCancellationRequested || _reading || !_poll.IsCompleted) return;
+        _watch.Interval = TimeSpan.FromSeconds(!CanPoll() ? 2 : _pendingChange ? 0.8 :
+            _stale ? 20 : _source != null ? 15 : 5);
+        _watch.Start();
+    }
+
+    private void CheckedNow()
+    {
+        _stale = false;
+        Live.Foreground = Brushes.SeaGreen;
+        Live.Text = UiText.Get("Verificat la") + " " + DateTime.Now.ToString("HH:mm:ss");
+    }
+
+    private void Failed(string error)
+    {
+        _stale = true;
+        Live.Foreground = Info.Foreground = Brushes.Firebrick;
+        Live.Text = UiText.Get("Actualizare eșuată. Se reîncearcă automat.");
+        Info.Text = error;
+        Buttons();
+    }
+
+    private async Task Poll()
+    {
+        var stamp = _pendingChange || _stale || DateTime.UtcNow - _fullRead > TimeSpan.FromMinutes(2)
+            ? null : _data?.Stamp;
+        _pendingChange = false;
+        try
+        {
+            var next = (await _target.SendAsync(new PrintRequest("usbList", PlanToken: stamp), _closed.Token)).Read<Snapshot>();
+            if (_reading || !CanPoll()) { _pendingChange = true; return; }
+            if (next.Unchanged && stamp != null && next.Stamp == stamp && next.Machine == _data?.Machine)
+            {
+                CheckedNow();
+                return;
+            }
+            if (next.Rows == null) throw new InvalidOperationException("Invalid USB inventory");
+            var redraw = _stale || _data == null || next.Machine != _data.Machine || next.Admin != _data.Admin ||
+                next.Missing != _data.Missing || !next.Rows.SequenceEqual(_data.Rows);
+            _data = next;
+            _fullRead = DateTime.UtcNow;
+            Heading.Text = Title + " · " + next.Machine;
+            CheckedNow();
+            if (redraw) Apply();
+        }
+        catch (Exception ex)
+        {
+            if (!_reading && !_closed.IsCancellationRequested) Failed(UiText.Get(ex.Message));
+        }
     }
 
     private sealed class MenuColor : System.Windows.Data.IValueConverter
@@ -197,14 +291,14 @@ internal partial class UsbWindow : Window
                 ("Producător", d.Maker), ("Clasă", d.Kind), ("Serviciu", d.Service), ("VID / PID", d.VidPid),
                 ("ID", d.Id), ("ID părinte", d.Parent) }.Where(x => !string.IsNullOrWhiteSpace(x.Value))
                 .Select(x => UiText.Get(x.Label) + "\n" + x.Value));
-        var allowed = !_reading && _data?.Admin == true && d?.Allowed == true;
+        var allowed = !_reading && !_stale && _data?.Admin == true && d?.Allowed == true;
         Enable.IsEnabled = allowed && d?.State == "Disabled";
         Disable.IsEnabled = Restart.IsEnabled = allowed && d?.State is "Connected" or "Error";
         CyclePort.IsEnabled = Restart.IsEnabled && d is { Cycle: > 0 and <= 255, Parent.Length: > 0 };
         Refresh.IsEnabled = !_reading;
         TreeMode.IsEnabled = Branches.IsEnabled = Search.IsEnabled = Remembered.IsEnabled = Free.IsEnabled = Devices.IsEnabled = !_changing;
         Details.Text = d == null ? "" : $"{d.Name}   ·   {d.Port}   {d.Id}";
-        if (_reading || _data == null) return;
+        if (_reading || _data == null || _stale) return;
         Info.Foreground = Brushes.DarkSlateGray;
         Info.Text = UiText.Get(!_data.Admin ? "Pentru comenzi USB sunt necesare drepturi de administrator." :
             d == null ? "Selectează un dispozitiv pentru detalii." :
@@ -226,13 +320,18 @@ internal partial class UsbWindow : Window
                 ? UiText.Get("Întreruperea cititorului poate opri semnarea sau bloca sesiunea Windows.") + "\n" : "") +
             UiText.Get(op == "usbCycle" ? "Dispozitivul va fi deconectat și reconectat. Continui?" :
                 "Operația poate întrerupe lucrările în curs. Continui?");
-        if (MessageBox.Show(this, message, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
-            MessageBoxResult.No) == MessageBoxResult.Yes) await Read(op, d);
+        _confirming = true;
+        var answer = MessageBox.Show(this, message, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        _confirming = false;
+        if (answer == MessageBoxResult.Yes && !_stale) await Read(op, d);
     }
 
     private async Task Read(string op, Device? device = null)
     {
         _reading = true;
+        _watch.Stop();
+        _pendingChange = false;
         _changing = device != null;
         Buttons();
         Info.Foreground = Brushes.SteelBlue;
@@ -240,26 +339,46 @@ internal partial class UsbWindow : Window
         string? error = null;
         try
         {
+            await _poll;
+            _closed.Token.ThrowIfCancellationRequested();
             var request = device == null ? new PrintRequest(op) : op == "usbCycle" ?
                 new PrintRequest(op, device.Id, Driver: device.Service, Port: device.Port, Address: _data!.Machine,
                     PlanToken: device.Parent, TcpPort: device.Cycle) :
                 new PrintRequest(op, device.Id, Driver: device.Service, Port: device.Port, Address: _data!.Machine);
             _data = (await _target.SendAsync(request, _closed.Token)).Read<Snapshot>();
             Heading.Text = Title + " · " + _data.Machine;
+            _fullRead = DateTime.UtcNow;
+            CheckedNow();
         }
         catch (Exception ex)
         {
-            _data = null;
-            Counts.Text = "";
-            error = UiText.Get(ex.Message);
+            error = UiText.Get(ex.Message switch
+            {
+                "Device changed or protected" => "Dispozitivul lipsește sau este protejat. Verifică selecția.",
+                "USB port identity could not be verified" => "Portul USB nu a putut fi confirmat. Verifică selecția.",
+                "USB driver changed" => "Driverul USB s-a schimbat. Verifică selecția.",
+                _ => ex.Message
+            });
+            _stale = true;
+            if (device != null && !_closed.IsCancellationRequested)
+            {
+                try
+                {
+                    _data = (await _target.SendAsync(new PrintRequest("usbList"), _closed.Token)).Read<Snapshot>();
+                    CheckedNow();
+                }
+                catch (Exception retry) { error += " " + UiText.Get(retry.Message); }
+            }
         }
         finally
         {
             _reading = _changing = false;
             if (!_closed.IsCancellationRequested)
             {
-                Apply(device?.Id);
-                if (error != null) { Info.Foreground = Brushes.Firebrick; Info.Text = error; }
+                Schedule();
+                if (!_stale) Apply(device?.Id);
+                if (_stale) Failed(error!);
+                else if (error != null) { Info.Foreground = Brushes.Firebrick; Info.Text = error; }
                 else if (op == "usbCycle")
                 {
                     Info.Foreground = _data!.CycleConfirmed ? Brushes.SeaGreen : Brushes.Firebrick;

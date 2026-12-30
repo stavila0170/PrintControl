@@ -41,6 +41,12 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
+### Actualizare USB în 1.8.74
+
+Deschide Dispozitive USB. Lista și arborele urmăresc schimbările pe stația selectată. Local, notificările Windows declanșează recitirea. Prin Mesh se trimite o verificare la 5 secunde după răspunsul anterior, doar cât fereastra este vizibilă și nu este minimizată. Verificările apar în jurnalul Mesh. Ora ultimei verificări apare deasupra căutării.
+
+Selecția se păstrează după ID. Pentru un token selectează dispozitivul de sub hub. La o eroare lista rămâne vizibilă, iar comenzile sunt suspendate dacă inventarul nu mai poate fi verificat. Se repetă doar citirea.
+
 ### Repornirea portului USB în 1.8.73
 
 În Dispozitive USB, selectează dispozitivul de sub hub. Un rezultat unic se selectează automat. Alege **Repornește portul** pentru a cere deconectarea și reconectarea prin hub pe PC-ul selectat, inclusiv prin Mesh. Sunt necesare drepturi de administrator pe acel PC. PrintControl verifică hubul, portul și cheia driverului, apoi caută dispozitivul după reconectare. Hubul poate refuza [cererea Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/usbioctl/ni-usbioctl-ioctl_usb_hub_cycle_port). Întreruperea alimentării electrice nu este garantată.

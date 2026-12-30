@@ -194,7 +194,8 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
     public bool IsLocal => remote is null;
 
     internal static bool ValidUsb(PrintRequest request) => request.Op == "usbList"
-        ? request == new PrintRequest("usbList")
+        ? request == new PrintRequest("usbList", PlanToken: request.PlanToken) &&
+          (request.PlanToken == null || request.PlanToken.Length == 64 && request.PlanToken.All(Uri.IsHexDigit))
         : request.Op is "usbEnable" or "usbDisable" or "usbRestart" or "usbCycle" &&
           request.Name is { Length: > 0 and <= 512 } id && id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) &&
           request.Address is { Length: > 0 and <= 63 } && request.Driver is { Length: > 0 and <= 128 } &&

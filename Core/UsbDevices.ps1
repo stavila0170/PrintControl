@@ -66,10 +66,11 @@ public static class PrintControlHub {
     [PrintControlHub]::Ports($id)
 }
 
-function Read-Devices {
+function Read-Devices($current = $null) {
     $all = @(Get-PnpDevice -ErrorAction Stop | Where-Object { $_.InstanceId -like 'USB\*' })
     $online = @{}
-    Get-PnpDevice -PresentOnly | ForEach-Object { $online[$_.InstanceId]=[string]$_.FriendlyName }
+    if ($null -eq $current) { $current=@(Get-PnpDevice -PresentOnly -ErrorAction Stop) }
+    $current | ForEach-Object { $online[$_.InstanceId]=[string]$_.FriendlyName }
     $props=@{}
     if ($all.Count) {
         Get-PnpDeviceProperty -InstanceId $all.InstanceId -KeyName DEVPKEY_Device_Parent,DEVPKEY_Device_Address,DEVPKEY_Device_BusReportedDeviceDesc,DEVPKEY_Device_Service,DEVPKEY_Device_LocationInfo -ErrorAction SilentlyContinue | ForEach-Object {
@@ -80,7 +81,7 @@ function Read-Devices {
     $hubs=@{}
     $ports=@{}
     $missing=0
-    foreach($d in $all) {
+    foreach($d in ($all | Sort-Object InstanceId)) {
         $id=$d.InstanceId
         if ($online.ContainsKey($id) -and ($id -like 'USB\ROOT_HUB*' -or $props[$id].DEVPKEY_Device_Service -match '^usbhub' -or $d.Service -match '^usbhub')) {
             $hubs[$id]='Hub '+($hubs.Count+1)
@@ -139,11 +140,28 @@ try {
     $r=$payload|ConvertFrom-Json
     if ($expectedMachine -and $expectedMachine -ne $env:COMPUTERNAME) {throw 'Wrong computer'}
     $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    $data=Read-Devices
+    $current=$null
+    if ($r.Op -eq 'usbList') {
+        $current=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
+        $keys=@($current | Where-Object { $_.InstanceId -like 'USB\*' } | ForEach-Object {
+            "$($_.InstanceId)|$($_.ConfigManagerErrorCode)|$($_.Service)|$($_.Class)|$($_.FriendlyName)"
+        } | Sort-Object)
+        $hash=[Security.Cryptography.SHA256]::Create()
+        try {
+            $bytes=[Text.Encoding]::UTF8.GetBytes("$env:COMPUTERNAME|$admin|" + ($keys -join "`n"))
+            $stamp=[BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-','')
+        } finally { $hash.Dispose() }
+        if ($r.PlanToken -eq $stamp) {
+            @{ok=$true;data=@{Machine=$env:COMPUTERNAME;Stamp=$stamp;Unchanged=$true}} | ConvertTo-Json -Compress
+            return
+        }
+    }
+    $data=Read-Devices $current
+    if ($r.Op -eq 'usbList') { $data.Stamp=$stamp }
     if ($r.Op -eq 'usbCycle') {
         if (!$admin -or $r.Address -ne $env:COMPUTERNAME) {throw 'Administrator access required on selected computer'}
         $matchesUsb=@($data.Rows | Where-Object {$_.Id -eq $r.Name -and $_.Allowed -and $_.Cycle -gt 0})
-        if ($matchesUsb.Count -ne 1) {throw 'Device changed or protected'}
+        if ($matchesUsb.Count -ne 1) {throw 'USB port identity could not be verified'}
         $device=$matchesUsb[0]
         if ($device.Parent -ne $r.PlanToken -or $device.Cycle -ne $r.TcpPort -or
             $device.Port -ne $r.Port -or $device.Service -ne $r.Driver) {throw 'USB port identity could not be verified'}
@@ -160,7 +178,9 @@ try {
     } elseif ($r.Op -ne 'usbList') {
         if (!$admin -or $r.Address -ne $env:COMPUTERNAME) {throw 'Administrator access required on selected computer'}
         $row=@($data.Rows|Where-Object {$_.Id -eq $r.Name -and $_.Allowed})
-        if ($row.Count -ne 1 -or $row[0].Port -ne $r.Port -or $row[0].Service -ne $r.Driver) {throw 'Device changed or protected'}
+        if ($row.Count -ne 1) {throw 'Device changed or protected'}
+        if ($row[0].Port -ne $r.Port) {throw 'USB port identity could not be verified'}
+        if ($row[0].Service -ne $r.Driver) {throw 'USB driver changed'}
         $row=$row[0]
         $op=switch ($r.Op) {
             'usbEnable' {if($row.State -ne 'Disabled'){throw 'Device is not disabled'};'/enable-device'}

@@ -1,4 +1,9 @@
 {
+  "Verificat la": "Checked at",
+  "Actualizare eșuată. Se reîncearcă automat.": "Refresh failed. Retrying automatically.",
+  "Dispozitivul lipsește sau este protejat. Verifică selecția.": "Device missing or protected. Check the selection.",
+  "Portul USB nu a putut fi confirmat. Verifică selecția.": "USB port could not be verified. Check the selection.",
+  "Driverul USB s-a schimbat. Verifică selecția.": "USB driver changed. Check the selection.",
   "Repornește portul": "Restart Port",
   "Selectează dispozitivul de sub hub. Hubul controlează mai multe porturi.": "Select a device below the hub. A hub controls multiple ports.",
   "Portul direct nu a fost identificat sigur. Este disponibilă repornirea dispozitivului.": "The direct port could not be verified. Device restart is available.",

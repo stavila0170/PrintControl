@@ -13,10 +13,13 @@ internal sealed class UsbMeshChecks : WebSocket
         using var socket = new UsbMeshChecks();
         var method = typeof(MeshCommandChannel).GetMethod("UsbAsync", BindingFlags.Static | BindingFlags.NonPublic)!;
         var valid = typeof(WindowsTarget).GetMethod("ValidUsb", BindingFlags.Static | BindingFlags.NonPublic)!;
-        foreach (var op in new[] { "usbList", "usbEnable", "usbDisable", "usbRestart", "usbCycle" })
+        if ((bool)valid.Invoke(null,[new PrintRequest("usbList", PlanToken: new string('Z',64))])!)
+            throw new Exception("Invalid USB stamp");
+        foreach (var op in new[] { "usbList", "usbPoll", "usbEnable", "usbDisable", "usbRestart", "usbCycle" })
         {
-            socket._op = op;
-            var request = op == "usbList" ? new PrintRequest(op) :
+            socket._op = op == "usbPoll" ? "usbList" : op;
+            var request = op == "usbPoll" ? new PrintRequest("usbList", PlanToken: new string('A',64)) :
+                op == "usbList" ? new PrintRequest(op) :
                 new PrintRequest(op, @"USB\VID_1234&PID_5678\ABC", Driver: "usbprint", Port: "Hub 1 / 2", Address: "TEST-PC");
             if (op == "usbCycle")
             {

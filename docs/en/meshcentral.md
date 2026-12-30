@@ -37,6 +37,12 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
+### USB refresh in 1.8.74
+
+Open USB devices to monitor the selected computer in either view. Windows notifications trigger local updates. Mesh checks run five seconds after the previous response while the window is visible and not minimized. Checks appear in Mesh events. The last check time appears above the search box.
+
+Selection follows the device ID. For a token, select the device under its hub. If a check fails, the last inventory remains visible with actions disabled until verified. Only reads are retried.
+
 ### Restart Port in 1.8.73
 
 Under USB devices, select the device beneath its hub. A single search match is selected automatically. Choose **Restart Port** to request a USB port cycle on the selected PC, including through Mesh. Administrator access is required on that computer. PrintControl checks the hub, port and device driver key and looks for the device after reconnection. A hub can refuse the [Windows request](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/usbioctl/ni-usbioctl-ioctl_usb_hub_cycle_port). Electrical power loss is not guaranteed.

@@ -25,7 +25,10 @@
     <CheckBox x:Name="TreeMode" DockPanel.Dock="Right" IsChecked="True" Click="Filter" VerticalAlignment="Center" Content="{loc:UiLabel Source='Vizualizare în arbore'}"/>
     <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="21" Foreground="#13253A"/>
    </DockPanel>
-   <TextBlock x:Name="Counts" Style="{StaticResource Caption}" Margin="0,4,0,12" TextWrapping="Wrap"/>
+   <DockPanel Margin="0,4,0,12">
+    <TextBlock x:Name="Live" DockPanel.Dock="Right" Foreground="#08745B" Margin="8,0,0,0"/>
+    <TextBlock x:Name="Counts" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+   </DockPanel>
    <DockPanel Margin="0,0,0,12">
     <Button DockPanel.Dock="Right" x:Name="Refresh" Content="{loc:UiLabel Source='Reîmprospătează'}" Click="Run" Tag="usbList"/>
     <CheckBox DockPanel.Dock="Right" x:Name="Remembered" VerticalAlignment="Center" Margin="16,0" Content="{loc:UiLabel Source='Arată și deconectate'}" Click="Filter"/>
