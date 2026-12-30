@@ -21,9 +21,9 @@ public partial class MainWindow
 
 internal partial class UsbWindow : Window
 {
-    private sealed record Snapshot(string Machine, bool Admin, int Missing, Device[] Rows);
+    private sealed record Snapshot(string Machine, bool Admin, int Missing, Device[] Rows, bool CycleConfirmed);
     private sealed record Device(string Id, string Name, string Port, string Kind, string Service,
-        string State, int Code, bool Allowed, string? Parent, string? Controller, string? Maker, string? Description)
+        string State, int Code, bool Allowed, string? Parent, string? Controller, string? Maker, string? Description, int Cycle)
     {
         public string Label => UiText.Get(State switch
         {
@@ -51,10 +51,12 @@ internal partial class UsbWindow : Window
         foreach (Control view in new Control[] { Branches, Devices })
         {
             var menu = new ContextMenu();
-            foreach (var button in new[] { Enable, Disable, Restart })
+            foreach (var button in new[] { Enable, Disable, Restart, CyclePort })
             {
                 var item = new MenuItem { Header = button.Content };
-                menu.Opened += (_, _) => item.IsEnabled = button.IsEnabled;
+                item.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding("IsEnabled") { Source = button });
+                item.SetBinding(ForegroundProperty, new System.Windows.Data.Binding("IsEnabled") {
+                    Source = button, Converter = new MenuColor() });
                 item.Click += (_, e) => Run(button, e);
                 menu.Items.Add(item);
             }
@@ -81,6 +83,13 @@ internal partial class UsbWindow : Window
         Closed += (_, _) => _closed.Cancel();
     }
 
+    private sealed class MenuColor : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object value, Type type, object parameter, System.Globalization.CultureInfo culture) =>
+            value is true ? Brushes.DarkBlue : Brushes.DimGray;
+        public object ConvertBack(object value, Type type, object parameter, System.Globalization.CultureInfo culture) =>
+            throw new NotSupportedException();
+    }
     private void Filter(object sender, RoutedEventArgs e) => Apply();
     private void Apply(string? selected = null)
     {
@@ -94,6 +103,8 @@ internal partial class UsbWindow : Window
             $"{d.Name} {d.Id} {d.Port} {d.Kind} {d.Service} {d.Label} {d.VidPid} {d.Controller} {d.Description} {d.Maker}".Contains(term, StringComparison.OrdinalIgnoreCase))
             .OrderBy(d => d.State is "Disconnected" ? 2 : d.State is "Free" ? 1 : 0)
             .ThenBy(d => d.Port).ThenBy(d => d.Name).ToArray();
+        if (term.Length > 0 && rows.Length == 1) selected = rows[0].Id;
+        if (!rows.Any(d => d.Id == selected)) selected = null;
         Devices.ItemsSource = rows;
         _selected = null;
         var tree = TreeMode.IsChecked == true;
@@ -128,6 +139,10 @@ internal partial class UsbWindow : Window
                 Header = new TextBlock { Text = (d.Port.StartsWith("Hub ") ? $"[{d.Port}]  " : "") +
                     d.Name + "   ·   " + d.Label, Margin = new Thickness(3,4,3,4),
                     Foreground = (Brush)new BrushConverter().ConvertFromString(d.Color)! } };
+            var label = (TextBlock)node.Header;
+            var normal = label.Foreground;
+            node.Selected += (_, e) => { if (e.OriginalSource == node) { label.Foreground = Brushes.White; label.Background = new SolidColorBrush(Color.FromRgb(20,78,128)); } };
+            node.Unselected += (_, e) => { if (e.OriginalSource == node) { label.Foreground = normal; label.Background = null; } };
             var parent = root;
             if (d.State == "Disconnected")
             {
@@ -185,16 +200,19 @@ internal partial class UsbWindow : Window
         var allowed = !_reading && _data?.Admin == true && d?.Allowed == true;
         Enable.IsEnabled = allowed && d?.State == "Disabled";
         Disable.IsEnabled = Restart.IsEnabled = allowed && d?.State is "Connected" or "Error";
+        CyclePort.IsEnabled = Restart.IsEnabled && d is { Cycle: > 0 and <= 255, Parent.Length: > 0 };
         Refresh.IsEnabled = !_reading;
         TreeMode.IsEnabled = Branches.IsEnabled = Search.IsEnabled = Remembered.IsEnabled = Free.IsEnabled = Devices.IsEnabled = !_changing;
         Details.Text = d == null ? "" : $"{d.Name}   ·   {d.Port}   {d.Id}";
         if (_reading || _data == null) return;
-        Info.Foreground = Brushes.SteelBlue;
+        Info.Foreground = Brushes.DarkSlateGray;
         Info.Text = UiText.Get(!_data.Admin ? "Pentru comenzi USB sunt necesare drepturi de administrator." :
             d == null ? "Selectează un dispozitiv pentru detalii." :
             d.State == "Free" ? "Port liber. Comenzile se aplică dispozitivelor." :
             d.State == "Disconnected" ? "Reconectează fizic dispozitivul pentru a-l administra." :
+            d.Service.StartsWith("usbhub", StringComparison.OrdinalIgnoreCase) ? "Selectează dispozitivul de sub hub. Hubul controlează mai multe porturi." :
             !allowed ? "Dispozitiv protejat sau nesuportat. Doar vizualizare." :
+            !CyclePort.IsEnabled && Restart.IsEnabled ? "Portul direct nu a fost identificat sigur. Este disponibilă repornirea dispozitivului." :
             "Oprirea dezactivează dispozitivul în Windows. Pornirea îl reactivează.");
     }
 
@@ -204,7 +222,10 @@ internal partial class UsbWindow : Window
         if (op == "usbList") { await Read(op); return; }
         if (_data == null || !button.IsEnabled || _selected is not Device d) return;
         var message = $"{button.Content} · {_data.Machine}\n\n{d.Name}\n{d.Port}\n{d.Id}\n\n" +
-            UiText.Get("Operația poate întrerupe lucrările în curs. Continui?");
+            (d.Kind.Equals("SmartCardReader", StringComparison.OrdinalIgnoreCase)
+                ? UiText.Get("Întreruperea cititorului poate opri semnarea sau bloca sesiunea Windows.") + "\n" : "") +
+            UiText.Get(op == "usbCycle" ? "Dispozitivul va fi deconectat și reconectat. Continui?" :
+                "Operația poate întrerupe lucrările în curs. Continui?");
         if (MessageBox.Show(this, message, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) == MessageBoxResult.Yes) await Read(op, d);
     }
@@ -219,7 +240,9 @@ internal partial class UsbWindow : Window
         string? error = null;
         try
         {
-            var request = device == null ? new PrintRequest(op) :
+            var request = device == null ? new PrintRequest(op) : op == "usbCycle" ?
+                new PrintRequest(op, device.Id, Driver: device.Service, Port: device.Port, Address: _data!.Machine,
+                    PlanToken: device.Parent, TcpPort: device.Cycle) :
                 new PrintRequest(op, device.Id, Driver: device.Service, Port: device.Port, Address: _data!.Machine);
             _data = (await _target.SendAsync(request, _closed.Token)).Read<Snapshot>();
             Heading.Text = Title + " · " + _data.Machine;
@@ -237,6 +260,12 @@ internal partial class UsbWindow : Window
             {
                 Apply(device?.Id);
                 if (error != null) { Info.Foreground = Brushes.Firebrick; Info.Text = error; }
+                else if (op == "usbCycle")
+                {
+                    Info.Foreground = _data!.CycleConfirmed ? Brushes.SeaGreen : Brushes.Firebrick;
+                    Info.Text = UiText.Get(_data.CycleConfirmed ? "Port repornit. Windows vede din nou dispozitivul." :
+                        "Windows a acceptat repornirea portului, dar reconectarea nu este confirmată. Reîmprospătează lista.");
+                }
                 else if (device != null)
                 {
                     Info.Foreground = Brushes.SeaGreen;

@@ -41,6 +41,12 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
+### Repornirea portului USB în 1.8.73
+
+În Dispozitive USB, selectează dispozitivul de sub hub. Un rezultat unic se selectează automat. Alege **Repornește portul** pentru a cere deconectarea și reconectarea prin hub pe PC-ul selectat, inclusiv prin Mesh. Sunt necesare drepturi de administrator pe acel PC. PrintControl verifică hubul, portul și cheia driverului, apoi caută dispozitivul după reconectare. Hubul poate refuza [cererea Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/usbioctl/ni-usbioctl-ioctl_usb_hub_cycle_port). Întreruperea alimentării electrice nu este garantată.
+
+Sunt acceptate și cititoarele USB de carduri inteligente cu WUDFRd. Termină semnarea și verifică politica de blocare a sesiunii înainte de deconectarea unui cititor. Huburile și porturile neconfirmate sunt protejate. Comenzile inactive sunt gri. Pornește se activează pentru un dispozitiv dezactivat.
+
 ### Arbore USB în 1.8.72
 
 Selectează stația conectată, deschide **Dispozitive USB** și alege un dispozitiv din arbore pentru detalii. Clic dreapta afișează acțiunile disponibile și permite copierea detaliilor. Debifează **Vizualizare în arbore** pentru tabel. Prin Mesh se folosește Run Commands pe agentul selectat. Modificările necesită drepturi de administrator pe stație. Instrumentul USB nu necesită actualizarea monitorului de imprimare. Repornirea dispozitivului nu întrerupe alimentarea portului.

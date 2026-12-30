@@ -195,11 +195,16 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
 
     internal static bool ValidUsb(PrintRequest request) => request.Op == "usbList"
         ? request == new PrintRequest("usbList")
-        : request.Op is "usbEnable" or "usbDisable" or "usbRestart" &&
+        : request.Op is "usbEnable" or "usbDisable" or "usbRestart" or "usbCycle" &&
           request.Name is { Length: > 0 and <= 512 } id && id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) &&
           request.Address is { Length: > 0 and <= 63 } && request.Driver is { Length: > 0 and <= 128 } &&
           request.Port is { Length: <= 512 } &&
-          request == new PrintRequest(request.Op, id, Driver: request.Driver, Port: request.Port, Address: request.Address);
+          (request.Op == "usbCycle"
+            ? request.PlanToken is { Length: > 0 and <= 512 } hub && hub.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase)
+              && request.TcpPort is >= 1 and <= 255 &&
+              request == new PrintRequest(request.Op, id, Driver: request.Driver, Port: request.Port, Address: request.Address,
+                  PlanToken: hub, TcpPort: request.TcpPort)
+            : request == new PrintRequest(request.Op, id, Driver: request.Driver, Port: request.Port, Address: request.Address));
 
     public Task<Reply> DiscoverUsbPrintersAsync(CancellationToken cancellationToken) =>
         SendCoreAsync(new(DiscoverUsb), null, cancellationToken, localPreparation: true);

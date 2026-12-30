@@ -14,13 +14,17 @@ public static class PrintControlHub {
     static extern int CM_Get_Device_Interface_ListW(ref Guid guid, string id, [Out] char[] list, int size, int flags);
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern SafeFileHandle CreateFile(string name, uint access, int share, IntPtr sa, int mode, int flags, IntPtr template);
-    [DllImport("kernel32.dll")]
+    [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool DeviceIoControl(SafeFileHandle h,int code,byte[] input,int len,[Out] byte[] output,int capacity,out int used,IntPtr asyncPtr);
-    public static int[] Ports(string id) {
+    static SafeFileHandle OpenHub(string id) {
         var hub = new Guid("f18a0e88-c30c-11d0-8815-00a0c906bed8");
         var names = new char[4096];
-        if(CM_Get_Device_Interface_ListW(ref hub,id,names,names.Length,0)!=0 || names[0]==0) return null;
-        using(var h=CreateFile(new string(names).Split('\0')[0],0x40000000,3,IntPtr.Zero,3,0,IntPtr.Zero)) {
+        if(CM_Get_Device_Interface_ListW(ref hub,id,names,names.Length,0)!=0 || names[0]==0)
+            throw new InvalidOperationException("Hub unavailable");
+        return CreateFile(new string(names).Split('\0')[0],0x40000000,3,IntPtr.Zero,3,0,IntPtr.Zero);
+    }
+    public static int[] Ports(string id) {
+        using(var h=OpenHub(id)) {
             var b = new byte[4096];
             int n;
             if(h.IsInvalid || !DeviceIoControl(h,0x220408,new byte[4096],4096,b,b.Length,out n,IntPtr.Zero) || n<7 || b[6]==0) return null;
@@ -32,6 +36,28 @@ public static class PrintControlHub {
                     ? BitConverter.ToInt32(b,31) : -1;
             }
             return ports;
+        }
+    }
+    public static void Cycle(string hub, int port, string driverKey) {
+        if(port<1 || port>255 || String.IsNullOrWhiteSpace(driverKey)) throw new ArgumentException();
+        using(var h=OpenHub(hub)) {
+            int n;
+            var input=new byte[4096];
+            input[0]=(byte)port;
+            var output=new byte[4096];
+            // IOCTL_USB_GET_NODE_CONNECTION_DRIVERKEY_NAME on the very same hub handle.
+            if(h.IsInvalid || !DeviceIoControl(h,0x220420,input,input.Length,output,output.Length,out n,IntPtr.Zero) ||
+               n<10 || n>output.Length || BitConverter.ToInt32(output,4)>n ||
+               !String.Equals(System.Text.Encoding.Unicode.GetString(output,8,n-8).TrimEnd('\0'),driverKey,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("USB port identity could not be verified");
+            // IOCTL_USB_HUB_CYCLE_PORT, USB_CYCLE_PORT_PARAMS.
+            var args=new byte[8];
+            args[0]=(byte)port;
+            var reply=new byte[8];
+            if(!DeviceIoControl(h,0x220444,args,8,reply,8,out n,IntPtr.Zero))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if(n>=8 && BitConverter.ToUInt32(reply,4)!=0)
+                throw new InvalidOperationException("USB status 0x"+BitConverter.ToUInt32(reply,4).ToString("X8"));
         }
     }
 }
@@ -83,12 +109,17 @@ function Read-Devices {
         $state=if (!$present) {'Disconnected'} elseif ($code -eq 22) {'Disabled'} elseif ($code) {'Error'} else {'Connected'}
         $service=[string]$p.DEVPKEY_Device_Service
         if (!$service) { $service=[string]$d.Service }
-        $safe=($id -match '^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}[A-Z0-9_&.\\\-]+$' -and !$hubs[$id] -and
+        $reader=($d.Class -eq 'SmartCardReader' -and $service -match '^(WUDFRd|usbccid|SCardUSB)$')
+        $safe=($id -match '^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}[A-Z0-9_&.\\\-]+$' -and !$hubs[$id] -and ($reader -or (
             $d.Class -notin @('HIDClass','Keyboard','Mouse','Net','System','DiskDrive','SCSIAdapter','Volume','SecurityDevices','SmartCardReader') -and
-            $service -match '^(usbprint|usbscan|usbvideo|usbaudio2?|usbser|WpdMtp)$')
+            $service -match '^(usbprint|usbscan|usbvideo|usbaudio2?|usbser|WpdMtp)$')))
+        $cycle=0
+        if ($safe -and $state -in 'Connected','Error' -and $id -notmatch '&MI_' -and
+            $hubs[$parent] -and $number -ge 1 -and $number -le $ports[$parent].Count -and
+            $ports[$parent][$number-1] -eq 1) { $cycle=[int]$number }
         $controller=if($present -and $parent -and $parent -notlike 'USB\*'){[string]$online[$parent]}else{''}
         @{Id=$id;Name=$name;Port=$location;Kind=[string]$d.Class;Service=$service;State=$state;Code=$code;Allowed=$safe
-          Parent=$parent;Controller=$controller;Maker=[string]$d.Manufacturer;Description=[string]$d.FriendlyName}
+          Parent=$parent;Controller=$controller;Maker=[string]$d.Manufacturer;Description=[string]$d.FriendlyName;Cycle=$cycle}
     })
     foreach($id in $ports.Keys) {
         $i=0
@@ -109,7 +140,24 @@ try {
     if ($expectedMachine -and $expectedMachine -ne $env:COMPUTERNAME) {throw 'Wrong computer'}
     $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $data=Read-Devices
-    if ($r.Op -ne 'usbList') {
+    if ($r.Op -eq 'usbCycle') {
+        if (!$admin -or $r.Address -ne $env:COMPUTERNAME) {throw 'Administrator access required on selected computer'}
+        $matchesUsb=@($data.Rows | Where-Object {$_.Id -eq $r.Name -and $_.Allowed -and $_.Cycle -gt 0})
+        if ($matchesUsb.Count -ne 1) {throw 'Device changed or protected'}
+        $device=$matchesUsb[0]
+        if ($device.Parent -ne $r.PlanToken -or $device.Cycle -ne $r.TcpPort -or
+            $device.Port -ne $r.Port -or $device.Service -ne $r.Driver) {throw 'USB port identity could not be verified'}
+        $key=(Get-PnpDeviceProperty -InstanceId $device.Id -KeyName DEVPKEY_Device_Driver).Data
+        [PrintControlHub]::Cycle($device.Parent,$device.Cycle,$key)
+        $confirmed=$false
+        for($attempt=0;$attempt -lt 4;$attempt++){
+            Start-Sleep -Milliseconds 1200
+            $data=Read-Devices
+            if($data.Rows|Where-Object {$_.Id -eq $device.Id -and $_.Parent -eq $device.Parent -and
+                $_.Cycle -eq $device.Cycle -and $_.State -eq 'Connected'}) {$confirmed=$true;break}
+        }
+        $data.CycleConfirmed=$confirmed
+    } elseif ($r.Op -ne 'usbList') {
         if (!$admin -or $r.Address -ne $env:COMPUTERNAME) {throw 'Administrator access required on selected computer'}
         $row=@($data.Rows|Where-Object {$_.Id -eq $r.Name -and $_.Allowed})
         if ($row.Count -ne 1 -or $row[0].Port -ne $r.Port -or $row[0].Service -ne $r.Driver) {throw 'Device changed or protected'}

@@ -13,11 +13,17 @@ internal sealed class UsbMeshChecks : WebSocket
         using var socket = new UsbMeshChecks();
         var method = typeof(MeshCommandChannel).GetMethod("UsbAsync", BindingFlags.Static | BindingFlags.NonPublic)!;
         var valid = typeof(WindowsTarget).GetMethod("ValidUsb", BindingFlags.Static | BindingFlags.NonPublic)!;
-        foreach (var op in new[] { "usbList", "usbEnable", "usbDisable", "usbRestart" })
+        foreach (var op in new[] { "usbList", "usbEnable", "usbDisable", "usbRestart", "usbCycle" })
         {
             socket._op = op;
             var request = op == "usbList" ? new PrintRequest(op) :
                 new PrintRequest(op, @"USB\VID_1234&PID_5678\ABC", Driver: "usbprint", Port: "Hub 1 / 2", Address: "TEST-PC");
+            if (op == "usbCycle")
+            {
+                if ((bool)valid.Invoke(null,[request])!) throw new Exception("Missing hub");
+                request = request with { PlanToken = @"USB\ROOT_HUB30\TEST", TcpPort = 2 };
+                if ((bool)valid.Invoke(null,[request with { TcpPort=0 }])!) throw new Exception("Invalid port");
+            }
             if (!(bool)valid.Invoke(null,[request])! || (bool)valid.Invoke(null,[request with { All=true }])!)
                 throw new Exception("USB request validation");
             var task = (Task<Reply>)method.Invoke(null,[socket,"testnodeid","TEST-PC",request,CancellationToken.None])!;

@@ -309,7 +309,7 @@ public sealed partial class MeshCentralTarget : ITarget, IDisposable
                 "inventory" => TimeSpan.FromSeconds(45),
                 NetworkPrinting.Probe => TimeSpan.FromSeconds(35),
                 WindowsTarget.DiscoverUsb => TimeSpan.FromSeconds(25),
-                "usbList" or "usbEnable" or "usbDisable" or "usbRestart" => TimeSpan.FromSeconds(60),
+                "usbList" or "usbEnable" or "usbDisable" or "usbRestart" or "usbCycle" => TimeSpan.FromSeconds(60),
                 SharedPrinting.DiagnoseConnection => TimeSpan.FromSeconds(50),
                 SharedPrinting.ResolveDriverPackage or SharedPrinting.CheckDriverPackage => TimeSpan.FromSeconds(25),
                 SharedPrinting.SessionConnections => TimeSpan.FromSeconds(35),

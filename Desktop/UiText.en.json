@@ -1,4 +1,11 @@
 {
+  "Repornește portul": "Restart Port",
+  "Selectează dispozitivul de sub hub. Hubul controlează mai multe porturi.": "Select a device below the hub. A hub controls multiple ports.",
+  "Portul direct nu a fost identificat sigur. Este disponibilă repornirea dispozitivului.": "The direct port could not be verified. Device restart is available.",
+  "Întreruperea cititorului poate opri semnarea sau bloca sesiunea Windows.": "Disconnecting the reader may interrupt signing or lock the Windows session.",
+  "Dispozitivul va fi deconectat și reconectat. Continui?": "The device will disconnect and reconnect. Continue?",
+  "Port repornit. Windows vede din nou dispozitivul.": "Port restarted. Windows sees the device again.",
+  "Windows a acceptat repornirea portului, dar reconectarea nu este confirmată. Reîmprospătează lista.": "Windows accepted the port restart but reconnection is unconfirmed. Refresh the list.",
   "Copiază detaliile": "Copy details",
   "ID părinte": "Parent ID",
   "Vizualizare în arbore": "Tree view",
