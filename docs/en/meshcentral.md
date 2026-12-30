@@ -37,6 +37,10 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
+### USB tree in 1.8.72
+
+Select a connected computer, open **USB devices** and select a device in the tree to view its details. Right-click for available actions or to copy the details. Clear **Tree view** for the table. Mesh uses Run Commands on the selected agent and requires administrative rights for changes. The USB tool does not require an update to the print monitor. Device restart does not perform a USB port power cycle.
+
 ### USB devices in 1.8.71
 
 Select a local PC or an active Mesh or WinRM connection, then open **USB devices**. Refresh after attaching or removing a device. Search by port, name, service, VID or PID. Windows may report multiple interfaces per device. Hub numbers refer to the current inventory. Free logical ports can include internal connections. A hub that cannot be read may have additional ports.

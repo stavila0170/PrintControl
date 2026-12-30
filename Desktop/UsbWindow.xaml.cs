@@ -23,7 +23,7 @@ internal partial class UsbWindow : Window
 {
     private sealed record Snapshot(string Machine, bool Admin, int Missing, Device[] Rows);
     private sealed record Device(string Id, string Name, string Port, string Kind, string Service,
-        string State, int Code, bool Allowed)
+        string State, int Code, bool Allowed, string? Parent, string? Controller, string? Maker, string? Description)
     {
         public string Label => UiText.Get(State switch
         {
@@ -48,6 +48,34 @@ internal partial class UsbWindow : Window
         _target = target;
         InitializeComponent();
         Heading.Text = Title + " · " + label;
+        foreach (Control view in new Control[] { Branches, Devices })
+        {
+            var menu = new ContextMenu();
+            foreach (var button in new[] { Enable, Disable, Restart })
+            {
+                var item = new MenuItem { Header = button.Content };
+                menu.Opened += (_, _) => item.IsEnabled = button.IsEnabled;
+                item.Click += (_, e) => Run(button, e);
+                menu.Items.Add(item);
+            }
+            var copy = new MenuItem { Header = UiText.Get("Copiază detaliile") };
+            copy.Click += (_, _) =>
+            {
+                try { Clipboard.SetText(Report.Text); }
+                catch (System.Runtime.InteropServices.COMException) { System.Media.SystemSounds.Beep.Play(); }
+            };
+            menu.Items.Add(copy);
+            view.ContextMenu = menu;
+            view.PreviewMouseRightButtonDown += (_, e) =>
+            {
+                for (var element = e.OriginalSource as Visual; element != null; element = VisualTreeHelper.GetParent(element) as Visual)
+                {
+                    if (element is TreeViewItem node) { node.IsSelected = true; return; }
+                    if (element is DataGridRow row) { row.IsSelected = true; return; }
+                }
+                if (e.OriginalSource is not TextBox) e.Handled = true;
+            };
+        }
         Loaded += async (_, _) => await Read("usbList");
         Closing += (_, e) => e.Cancel = _changing;
         Closed += (_, _) => _closed.Cancel();
@@ -57,16 +85,22 @@ internal partial class UsbWindow : Window
     private void Apply(string? selected = null)
     {
         if (Devices == null) return;
-        selected ??= (Devices.SelectedItem as Device)?.Id;
+        selected ??= _selected?.Id;
         var term = Search.Text.Trim();
         Hint.Visibility = term.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var rows = (_data?.Rows ?? []).Where(d =>
             (Remembered.IsChecked == true || d.State != "Disconnected") &&
             (Free.IsChecked == true || d.State != "Free") &&
-            $"{d.Name} {d.Id} {d.Port} {d.Kind} {d.Service} {d.Label} {d.VidPid}".Contains(term, StringComparison.OrdinalIgnoreCase))
+            $"{d.Name} {d.Id} {d.Port} {d.Kind} {d.Service} {d.Label} {d.VidPid} {d.Controller} {d.Description} {d.Maker}".Contains(term, StringComparison.OrdinalIgnoreCase))
             .OrderBy(d => d.State is "Disconnected" ? 2 : d.State is "Free" ? 1 : 0)
             .ThenBy(d => d.Port).ThenBy(d => d.Name).ToArray();
         Devices.ItemsSource = rows;
+        _selected = null;
+        var tree = TreeMode.IsChecked == true;
+        Topology.Visibility = tree ? Visibility.Visible : Visibility.Collapsed;
+        Devices.Visibility = tree ? Visibility.Collapsed : Visibility.Visible;
+        Branches.Items.Clear();
+        if (tree && _data != null) BuildTree(rows, selected);
         if (!string.IsNullOrEmpty(selected)) Devices.SelectedItem = rows.FirstOrDefault(d => d.Id == selected);
         if (_data != null)
         {
@@ -76,15 +110,83 @@ internal partial class UsbWindow : Window
         Buttons();
     }
 
-    private void SelectDevice(object sender, SelectionChangedEventArgs e) => Buttons();
+    private Device? _selected;
+    private void BuildTree(Device[] rows, string? selected)
+    {
+        var root = new TreeViewItem { Header = _data!.Machine, IsExpanded = true };
+        Branches.Items.Add(root);
+        var nodes = new Dictionary<string, TreeViewItem>(StringComparer.OrdinalIgnoreCase);
+        var building = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var records = _data.Rows.Where(d => d.Id.Length > 0).DistinctBy(d => d.Id)
+            .ToDictionary(d => d.Id, StringComparer.OrdinalIgnoreCase);
+        TreeViewItem Add(Device d)
+        {
+            var key = d.Id.Length > 0 ? d.Id : "#" + d.Port;
+            if (nodes.TryGetValue(key, out var existing)) return existing;
+            building.Add(key);
+            var node = nodes[key] = new TreeViewItem { IsExpanded = true, Tag = d,
+                Header = new TextBlock { Text = (d.Port.StartsWith("Hub ") ? $"[{d.Port}]  " : "") +
+                    d.Name + "   ·   " + d.Label, Margin = new Thickness(3,4,3,4),
+                    Foreground = (Brush)new BrushConverter().ConvertFromString(d.Color)! } };
+            var parent = root;
+            if (d.State == "Disconnected")
+            {
+                if (!nodes.TryGetValue("#offline", out parent))
+                {
+                    parent = nodes["#offline"] = new TreeViewItem { Header = UiText.Get("Deconectat"), IsExpanded = true };
+                    root.Items.Add(parent);
+                }
+            }
+            else if (d.Parent is { Length: > 0 } id)
+            {
+                if (records.TryGetValue(id, out var owner) && !building.Contains(id) && building.Count < 32) parent = Add(owner);
+                else if (!string.IsNullOrEmpty(d.Controller))
+                {
+                    if (!nodes.TryGetValue(id, out parent))
+                    {
+                        parent = nodes[id] = new TreeViewItem { Header = d.Controller, IsExpanded = true };
+                        root.Items.Add(parent);
+                    }
+                }
+            }
+            building.Remove(key);
+            parent.Items.Add(node);
+            return node;
+        }
+        foreach (var d in rows.OrderBy(d => int.TryParse(d.Port.Split('/').Last(), out var number) ? number : 0)) Add(d);
+        if (!string.IsNullOrEmpty(selected) && nodes.TryGetValue(selected, out var found))
+        {
+            found.IsSelected = true;
+            _selected = found.Tag as Device;
+        }
+    }
+
+    private void NodeChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (TreeMode.IsChecked != true) return;
+        _selected = (e.NewValue as TreeViewItem)?.Tag as Device;
+        Buttons();
+    }
+    private void SelectDevice(object sender, SelectionChangedEventArgs e)
+    {
+        if (TreeMode.IsChecked == true) return;
+        _selected = Devices.SelectedItem as Device;
+        Buttons();
+    }
     private void Buttons()
     {
-        var d = Devices.SelectedItem as Device;
+        var d = _selected;
+        Report.Text = d == null ? UiText.Get("Selectează un dispozitiv pentru detalii.") :
+            string.Join("\n\n", new (string Label, string? Value)[] {
+                ("Dispozitiv", d.Name), ("Stare", d.Label), ("Port", d.Port), ("Controler", d.Controller),
+                ("Producător", d.Maker), ("Clasă", d.Kind), ("Serviciu", d.Service), ("VID / PID", d.VidPid),
+                ("ID", d.Id), ("ID părinte", d.Parent) }.Where(x => !string.IsNullOrWhiteSpace(x.Value))
+                .Select(x => UiText.Get(x.Label) + "\n" + x.Value));
         var allowed = !_reading && _data?.Admin == true && d?.Allowed == true;
         Enable.IsEnabled = allowed && d?.State == "Disabled";
         Disable.IsEnabled = Restart.IsEnabled = allowed && d?.State is "Connected" or "Error";
         Refresh.IsEnabled = !_reading;
-        Search.IsEnabled = Remembered.IsEnabled = Free.IsEnabled = Devices.IsEnabled = !_changing;
+        TreeMode.IsEnabled = Branches.IsEnabled = Search.IsEnabled = Remembered.IsEnabled = Free.IsEnabled = Devices.IsEnabled = !_changing;
         Details.Text = d == null ? "" : $"{d.Name}   ·   {d.Port}   {d.Id}";
         if (_reading || _data == null) return;
         Info.Foreground = Brushes.SteelBlue;
@@ -100,7 +202,7 @@ internal partial class UsbWindow : Window
     {
         if (_reading || sender is not Button { Tag: string op } button) return;
         if (op == "usbList") { await Read(op); return; }
-        if (_data == null || !button.IsEnabled || Devices.SelectedItem is not Device d) return;
+        if (_data == null || !button.IsEnabled || _selected is not Device d) return;
         var message = $"{button.Content} · {_data.Machine}\n\n{d.Name}\n{d.Port}\n{d.Id}\n\n" +
             UiText.Get("Operația poate întrerupe lucrările în curs. Continui?");
         if (MessageBox.Show(this, message, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning,

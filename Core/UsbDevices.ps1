@@ -43,7 +43,7 @@ public static class PrintControlHub {
 function Read-Devices {
     $all = @(Get-PnpDevice -ErrorAction Stop | Where-Object { $_.InstanceId -like 'USB\*' })
     $online = @{}
-    Get-PnpDevice -PresentOnly | ForEach-Object { $online[$_.InstanceId]=$true }
+    Get-PnpDevice -PresentOnly | ForEach-Object { $online[$_.InstanceId]=[string]$_.FriendlyName }
     $props=@{}
     if ($all.Count) {
         Get-PnpDeviceProperty -InstanceId $all.InstanceId -KeyName DEVPKEY_Device_Parent,DEVPKEY_Device_Address,DEVPKEY_Device_BusReportedDeviceDesc,DEVPKEY_Device_Service,DEVPKEY_Device_LocationInfo -ErrorAction SilentlyContinue | ForEach-Object {
@@ -56,7 +56,7 @@ function Read-Devices {
     $missing=0
     foreach($d in $all) {
         $id=$d.InstanceId
-        if ($online[$id] -and ($id -like 'USB\ROOT_HUB*' -or $props[$id].DEVPKEY_Device_Service -match '^usbhub' -or $d.Service -match '^usbhub')) {
+        if ($online.ContainsKey($id) -and ($id -like 'USB\ROOT_HUB*' -or $props[$id].DEVPKEY_Device_Service -match '^usbhub' -or $d.Service -match '^usbhub')) {
             $hubs[$id]='Hub '+($hubs.Count+1)
             try { $ports[$id]=@(Get-HubPorts $id) } catch { $ports[$id]=@() }
             if (!$ports[$id].Count) { $missing++ }
@@ -66,7 +66,7 @@ function Read-Devices {
     $rows=@(foreach($d in $all) {
         $id=$d.InstanceId
         $p=$props[$id]
-        $present=[bool]$online[$id]
+        $present=$online.ContainsKey($id)
         $location=[string]$p.DEVPKEY_Device_LocationInfo
         $parent=[string]$p.DEVPKEY_Device_Parent
         $number=$p.DEVPKEY_Device_Address
@@ -86,7 +86,9 @@ function Read-Devices {
         $safe=($id -match '^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}[A-Z0-9_&.\\\-]+$' -and !$hubs[$id] -and
             $d.Class -notin @('HIDClass','Keyboard','Mouse','Net','System','DiskDrive','SCSIAdapter','Volume','SecurityDevices','SmartCardReader') -and
             $service -match '^(usbprint|usbscan|usbvideo|usbaudio2?|usbser|WpdMtp)$')
-        @{Id=$id;Name=$name;Port=$location;Kind=[string]$d.Class;Service=$service;State=$state;Code=$code;Allowed=$safe}
+        $controller=if($present -and $parent -and $parent -notlike 'USB\*'){[string]$online[$parent]}else{''}
+        @{Id=$id;Name=$name;Port=$location;Kind=[string]$d.Class;Service=$service;State=$state;Code=$code;Allowed=$safe
+          Parent=$parent;Controller=$controller;Maker=[string]$d.Manufacturer;Description=[string]$d.FriendlyName}
     })
     foreach($id in $ports.Keys) {
         $i=0
@@ -95,7 +97,7 @@ function Read-Devices {
             $port=$hubs[$id]+' / '+$i
             if ($occupied[$port]) {continue}
             $state=if($status -eq 0){'Free'}elseif($status -eq 1){'Connected'}else{'Unknown'}
-            $rows+=@{Id='';Name='USB';Port=$port;Kind='';Service='';State=$state;Code=0;Allowed=$false}
+            $rows+=@{Id='';Name='USB';Port=$port;Kind='';Service='';State=$state;Code=0;Allowed=$false;Parent=$id}
         }
     }
     @{Rows=$rows;Missing=$missing;Machine=$env:COMPUTERNAME;Admin=$admin}

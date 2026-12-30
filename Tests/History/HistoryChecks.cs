@@ -198,6 +198,7 @@ internal static class HistoryChecks
                 catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
                 Console.WriteLine($"Subscribed to local Spooler. Queues: {Spooler.ReadLocal().Count}");
             }
+            UsbMeshChecks.Run();
             Console.WriteLine("History checks passed.");
         }
         finally

@@ -41,6 +41,10 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
+### Arbore USB în 1.8.72
+
+Selectează stația conectată, deschide **Dispozitive USB** și alege un dispozitiv din arbore pentru detalii. Clic dreapta afișează acțiunile disponibile și permite copierea detaliilor. Debifează **Vizualizare în arbore** pentru tabel. Prin Mesh se folosește Run Commands pe agentul selectat. Modificările necesită drepturi de administrator pe stație. Instrumentul USB nu necesită actualizarea monitorului de imprimare. Repornirea dispozitivului nu întrerupe alimentarea portului.
+
 ### Dispozitive USB în 1.8.71
 
 Alege acest PC sau o conexiune activă Mesh ori WinRM, apoi deschide **Dispozitive USB**. Apasă **Reîmprospătează** după conectare sau deconectare. Poți căuta după port, nume, serviciu, VID sau PID. Windows poate afișa mai multe interfețe pentru același dispozitiv. Numerele huburilor sunt valabile pentru inventarul curent. Porturile logice libere pot include conexiuni interne. Huburile necitite pot avea porturi suplimentare.
