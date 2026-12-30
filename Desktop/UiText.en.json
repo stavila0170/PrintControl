@@ -1,4 +1,10 @@
 {
+  "Actualizează automat monitoarele active din Mesh": "Automatically update active Mesh monitors",
+  "Verifici toate stațiile online din portalurile Mesh salvate și actualizezi automat monitoarele active vechi? Opțiunea se păstrează la pornirile viitoare. Monitorul folosește jurnalul PrintService și poate înregistra titluri de documente sensibile. Jurnalul rămâne activ după oprirea monitorizării.": "Check all online computers in saved Mesh portals and automatically update older active monitors? This setting persists across launches. The monitor uses the PrintService log and can record sensitive document titles. The log stays enabled when monitoring stops.",
+  "Se așteaptă lista Mesh completă. Sunt necesare date de acces salvate.": "Waiting for the full Mesh list. Saved credentials are required.",
+  "Actualizare automată oprită.": "Automatic updates are off.",
+  "Opțiunea nu a putut fi salvată.": "Could not save this setting.",
+  "Actualizate {0} · La zi {1} · Omise {2} · De verificat {3} · În așteptare {4} · Offline {5}": "Updated {0} · Current {1} · Skipped {2} · Check {3} · Pending {4} · Offline {5}",
   "Jurnalul PrintService nu a putut fi activat. Verifică drepturile de administrator.": "Could not enable the PrintService log. Check your administrator permissions.",
   "„≤” indică o lucrare deja începută. Dacă Windows raportează doar finalul, se afișează ora finalizării. „—” indică date indisponibile.": "“≤” marks a job already in progress. When Windows reports only completion, its time is shown. A dash indicates missing data.",
   "Monitorizare activă prin Spooler și PrintService (307), inclusiv titlurile raportate de Windows.": "Monitoring is active through Spooler and PrintService (307), including titles reported by Windows.",

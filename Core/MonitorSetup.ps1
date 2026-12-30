@@ -25,6 +25,16 @@ try {
         if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'path' }
     }
     $task = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
+    if ($mode -eq 'upgrade') {
+        # Never create, re-enable or downgrade a monitor during unattended maintenance.
+        if (!$task -or $task.State -ne 'Running' -or !$task.Settings.Enabled -or ![IO.File]::Exists($enabled) -or
+            [IO.File]::ReadAllText($enabled) -ne '1' -or [IO.File]::Exists($version) -or
+            $task.Actions.Arguments -notin @($oldArguments,$previousArguments,$v3Arguments)) {
+            $prefix + 'Skipped'
+            return
+        }
+        $mode = 'start'
+    }
     $serviceSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-19')
     $serviceName = $serviceSid.Translate([Security.Principal.NTAccount]).Value
     if ($task -and (@($task.Actions).Count -ne 1 -or $task.Actions.Execute -ne $runtime -or

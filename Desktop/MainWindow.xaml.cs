@@ -142,6 +142,7 @@ public partial class MainWindow : Window
                 await RunAsync(UiText.Get("Se citește inventarul local…"), RefreshAsync);
                 if (loadWarning is not null) SetStatus(loadWarning, true);
                 if (_windowLifetime.IsCancellationRequested) return;
+                RestoreMonitorPreference();
                 _meshDirectoryTimer.Start();
                 await RefreshSavedMeshDirectoryAsync(TimeSpan.Zero);
                 if (!_windowLifetime.IsCancellationRequested) await SyncSavedPortalsAsync(_windowLifetime.Token);

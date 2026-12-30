@@ -41,6 +41,12 @@ Modulul așteaptă notificări de la Spooler fără interogări periodice prin M
 
 La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor online deja citite, dacă există date de acces salvate. Pentru o stație offline, importul se face la următoarea citire reușită. În aceeași sesiune, jurnalul este retrimis numai dacă s-a schimbat. Operatorul păstrează până la 200 de stări per imprimantă, fără dublarea tranzițiilor la reimport.
 
+### Actualizarea automată a monitoarelor în 1.8.70
+
+În **Conexiuni**, bifează **Actualizează automat monitoarele active din Mesh** și confirmă o dată. Cât timp PrintControl este deschis, verifică pe rând calculatoarele online din listele complete ale tuturor portalurilor cu date de acces salvate. Stațiile offline sunt verificate când reapar online. Verificările eșuate se reiau după 15 minute. Ține cursorul peste contoare pentru a vedea stațiile care necesită atenție. Debifarea oprește verificările următoare. O actualizare deja trimisă se poate încheia.
+
+Se actualizează la v4 doar monitoarele active v1–v3 din folderul standard al kitului. Se păstrează istoricul. Actualizarea activează PrintService/Operational și poate înregistra titluri de documente sensibile. Stațiile fără monitor și monitoarele oprite sau dezactivate sunt omise.
+
 ### Lucrări de imprimare în 1.8.69
 
 Dacă ai activat monitorizarea într-o versiune anterioară, alege **Istoric → Actualizează monitorul** o dată pe stație. Kitul 1.8.7 și istoricul existent rămân pe loc. Pe o stație nouă, folosește **Activează monitorizarea**. Pe calculatorul operatorului, aplicația ascultă notificările Windows cât timp este deschisă.

@@ -37,6 +37,12 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
+### Automatic monitor updates in 1.8.70
+
+Under **Connections**, select **Automatically update active Mesh monitors** and confirm once. While PrintControl is open, it checks online computers from complete lists across all saved portals with saved credentials. It checks one computer at a time, picks up offline computers when they return and retries failed checks after 15 minutes. Hover over the counters to see which computers need attention. Clearing the checkbox stops subsequent checks. An update already sent can finish.
+
+Only active monitors v1–v3 in the standard kit folder are upgraded to v4. Existing history stays in place. The update enables PrintService/Operational and may record sensitive document titles. Computers without a monitor and stopped or disabled monitors are skipped.
+
 ### Print jobs in 1.8.69
 
 If monitoring was enabled in an earlier version, choose **Printer status history → Update monitor** once per computer. The existing 1.8.7 kit and history stay in place. On a new computer, choose **Enable monitoring**. On the operator PC, PrintControl listens for local Windows notifications while open.

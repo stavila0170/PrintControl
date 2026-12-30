@@ -179,6 +179,10 @@ internal static class HistoryChecks
             Check(sent.Single() is { Status: "Trimisă imprimantei", Pages: null }, "unreported counter");
             Check(jobs.Apply([new(12, Flags: 128, Pages: 2)], start.AddSeconds(2)).Single() is
                 { Status: "Imprimată", Pages: 2 }, "late counter");
+            var upgrade = (string)Invoke("BuildSetup", "TEST", "upgrade", "marker:")!;
+            Check(upgrade.Length < 65535 && upgrade.Contains("$mode = 'upgrade'") &&
+                upgrade.Contains("$task.State -ne 'Running'") && upgrade.Contains("!$task.Settings.Enabled") &&
+                !upgrade.Contains("__MODULE__"), "upgrade only existing enabled monitors");
             foreach (var enabled in new[] { true, false })
             {
                 var script = (string)Invoke("SetupScript", "TEST", enabled, "marker:")!;

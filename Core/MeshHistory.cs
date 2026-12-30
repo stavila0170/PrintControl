@@ -65,10 +65,40 @@ public static partial class MeshCommandChannel
         return new("Unavailable", 0, null);
     }
 
-    internal static string SetupScript(string machine, bool enabled, string marker)
+    internal static string SetupScript(string machine, bool enabled, string marker) =>
+        BuildSetup(machine, enabled ? "start" : "stop", marker);
+
+    internal static async Task<string> UpdateExistingMonitorAsync(WebSocket socket, string node, CancellationToken token)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var marker = "PC-MONITOR-CHECK-" + id + ":";
+        var probe = PowerShellStdinBlock($$"""
+            $dir = 'C:\Program Files\Print Control\Transport\StatusMonitor'
+            $state = 'Skipped'
+            if ([IO.File]::Exists((Join-Path $dir 'enabled'))) {
+                if ([IO.File]::Exists((Join-Path $dir 'jobs-v4'))) { $state = 'Current' }
+                else { $state = 'Old:' + $env:COMPUTERNAME }
+            }
+            '{{marker}}' + $state
+            """);
+        var result = await RunPowerShellAsync(socket, node, probe, id, token);
+        var line = result.Split('\n').FirstOrDefault(x => x.StartsWith(marker, StringComparison.Ordinal))?.Trim();
+        if (line == marker + "Skipped") return "Skipped";
+        if (line == marker + "Current") return "Current";
+        if (line == null || !line.StartsWith(marker + "Old:", StringComparison.Ordinal)) return "Failed";
+        var machine = line[(marker.Length + 4)..];
+        if (string.IsNullOrWhiteSpace(machine) || machine.Length > 63) return "Failed";
+        token.ThrowIfCancellationRequested();
+        id = Guid.NewGuid().ToString("N");
+        marker = "PC-MONITOR-UPDATE-" + id + ":";
+        result = await RunPowerShellAsync(socket, node, BuildSetup(machine, "upgrade", marker), id, token);
+        return result.Split('\n').FirstOrDefault(x => x.StartsWith(marker, StringComparison.Ordinal))?[marker.Length..].Trim() ?? "Failed";
+    }
+
+    private static string BuildSetup(string machine, string mode, string marker)
     {
         using var payload = new MemoryStream();
-        if (enabled)
+        if (mode != "stop")
         {
             using var module = typeof(MeshCommandChannel).Assembly.GetManifestResourceStream("Core.StatusMonitor.dll")
                 ?? throw new InvalidOperationException("Status monitor missing.");
@@ -79,7 +109,7 @@ public static partial class MeshCommandChannel
         using (var gzip = new GZipStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
             gzip.Write(bytes);
         return PowerShellStdinBlock(WindowsTarget.Resource("MonitorSetup.ps1")
-            .Replace("__MARKER__", marker).Replace("__MODE__", enabled ? "start" : "stop")
+            .Replace("__MARKER__", marker).Replace("__MODE__", mode)
             .Replace("__MACHINE__", Convert.ToBase64String(Encoding.UTF8.GetBytes(machine)))
             .Replace("__HASH__", Convert.ToHexString(SHA256.HashData(bytes)))
             .Replace("__MODULE__", Convert.ToBase64String(compressed.ToArray())));

@@ -102,6 +102,13 @@ public sealed partial class MeshCentralTarget : ITarget, IDisposable
         public bool IsComplete { get; internal init; } = true;
         public bool IsConnected => _session?.Socket.State == WebSocketState.Open;
 
+        public Task<string> UpdateExistingMonitorAsync(MeshStation station, CancellationToken token)
+        {
+            if (!IsComplete || !station.Online || !Stations.Contains(station) || _session is not { } session)
+                throw new InvalidOperationException();
+            return MeshCommandChannel.UpdateExistingMonitorAsync(session.Socket, station.Device.NodeId, token);
+        }
+
         internal PortalInventory(ClientWebSocket socket, HttpMessageInvoker http, MeshStation[] stations)
             : this(socket, http, stations, null) { }
 

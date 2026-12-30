@@ -69,11 +69,16 @@ public partial class MainWindow
                 if (!CanApply()) return null;
                 _meshDirectoryAttempts[scope] = DateTimeOffset.UtcNow;
                 if (_credentialStore.Read(scope) is not { } login) return null;
-                using var directory = await _discoverMeshDirectory(login.ForEndpoint(new Uri(scope)), login.User, login.Password, "", lifetime);
-                if (!CanApply()) return null;
-                if (!directory.IsComplete) return false;
-                UpdatePortalDirectory(scope, directory.Stations, preferPortal: false);
-                return true;
+                var directory = await _discoverMeshDirectory(login.ForEndpoint(new Uri(scope)), login.User, login.Password, "", lifetime);
+                try
+                {
+                    if (!CanApply()) return null;
+                    if (!directory.IsComplete) return false;
+                    UpdatePortalDirectory(scope, directory.Stations, preferPortal: false);
+                    if (BeginMonitorUpdates(scope, directory)) directory = null;
+                    return true;
+                }
+                finally { directory?.Dispose(); }
             }
             catch (Exception ex) when (!lifetime.IsCancellationRequested &&
                 ex is IOException or UnauthorizedAccessException or Win32Exception or JsonException or InvalidOperationException or ArgumentException)

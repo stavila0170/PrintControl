@@ -515,6 +515,9 @@
                                     <Button Content="{loc:UiLabel Source='Importă sau actualizează lista Mesh…'}" Click="MeshDirectoryClick" Margin="0,0,8,0"/>
                                     <Button Content="{loc:UiLabel Source='Instalează kitul prin Mesh…'}" Click="MeshKitClick"/>
                                 </WrapPanel>
+                                <CheckBox x:Name="AutoMonitor" Margin="0,14,0,0" Click="AutoMonitorClick"
+                                    Content="{loc:UiLabel Source='Actualizează automat monitoarele active din Mesh'}"/>
+                                <TextBlock x:Name="MonitorProgress" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,12">
