@@ -193,6 +193,14 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
 
     public bool IsLocal => remote is null;
 
+    internal static bool ValidUsb(PrintRequest request) => request.Op == "usbList"
+        ? request == new PrintRequest("usbList")
+        : request.Op is "usbEnable" or "usbDisable" or "usbRestart" &&
+          request.Name is { Length: > 0 and <= 512 } id && id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) &&
+          request.Address is { Length: > 0 and <= 63 } && request.Driver is { Length: > 0 and <= 128 } &&
+          request.Port is { Length: <= 512 } &&
+          request == new PrintRequest(request.Op, id, Driver: request.Driver, Port: request.Port, Address: request.Address);
+
     public Task<Reply> DiscoverUsbPrintersAsync(CancellationToken cancellationToken) =>
         SendCoreAsync(new(DiscoverUsb), null, cancellationToken, localPreparation: true);
 
@@ -202,6 +210,7 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
 
     public Task<Reply> SendAsync(PrintRequest request, CancellationToken cancellationToken = default)
     {
+        if (ValidUsb(request)) return SendCoreAsync(request, null, cancellationToken, localPreparation: true);
         if (request.Op == SharedPrinting.Connect && !IsLocal) request = request with { All = true };
         return SendCoreAsync(request, null, cancellationToken);
     }
@@ -251,7 +260,8 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
         if (shared ? !SharedPrinting.Valid(request) : !localPreparation && !Protocol.Valid(request))
             return Reply.Fail("Cerere invalidă.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(request.Op is DiscoverUsb or NetworkPrinting.Probe ? TimeSpan.FromSeconds(35) :
+        timeout.CancelAfter(ValidUsb(request) ? TimeSpan.FromSeconds(60) :
+            request.Op is DiscoverUsb or NetworkPrinting.Probe ? TimeSpan.FromSeconds(35) :
             TimeSpan.FromMinutes(request.Op == "installCanonSetup" ? 20 :
                 localZip is not null ? 10 : request.AutoDriver || localPreparation ? 6.5 : 3.5));
         var start = new ProcessStartInfo
@@ -269,7 +279,8 @@ public sealed class WindowsTarget(DirectSettings? remote = null) : ITarget
             var stderr = process.StandardError.ReadToEndAsync();
             var call = new
             {
-                Script = NetworkPrinting.IsOperation(request.Op) ? NetworkPrinting.Script :
+                Script = ValidUsb(request) ? Resource("UsbDevices.ps1") :
+                    NetworkPrinting.IsOperation(request.Op) ? NetworkPrinting.Script :
                     shared && request.Op != SharedPrinting.PrepareDriver ? SharedPrinting.Script : Worker,
                 Payload = JsonSerializer.Serialize(request, Protocol.Json),
                 LocalZip = localZip,

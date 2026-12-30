@@ -309,6 +309,7 @@ public sealed partial class MeshCentralTarget : ITarget, IDisposable
                 "inventory" => TimeSpan.FromSeconds(45),
                 NetworkPrinting.Probe => TimeSpan.FromSeconds(35),
                 WindowsTarget.DiscoverUsb => TimeSpan.FromSeconds(25),
+                "usbList" or "usbEnable" or "usbDisable" or "usbRestart" => TimeSpan.FromSeconds(60),
                 SharedPrinting.DiagnoseConnection => TimeSpan.FromSeconds(50),
                 SharedPrinting.ResolveDriverPackage or SharedPrinting.CheckDriverPackage => TimeSpan.FromSeconds(25),
                 SharedPrinting.SessionConnections => TimeSpan.FromSeconds(35),
@@ -322,6 +323,8 @@ public sealed partial class MeshCentralTarget : ITarget, IDisposable
                 TerminalBridge.InspectPackage => TimeSpan.FromMinutes(3),
                 _ => TimeSpan.FromMinutes(4)
             });
+            if (source is null && WindowsTarget.ValidUsb(request))
+                return await MeshCommandChannel.UsbAsync(_socket, _device.NodeId, _machine, request, deadline.Token);
             if (request.Op == WindowsTarget.DiscoverUsb)
             {
                 if (source is not null || request != new PrintRequest(WindowsTarget.DiscoverUsb))
@@ -597,6 +600,11 @@ public static partial class MeshCommandChannel
     internal static Task<Reply> RunPrintWorkerAsync(WebSocket socket, string nodeId, string? machine,
         object request, CancellationToken token) =>
         RunPrinterScriptAsync(socket, nodeId, machine, request, PrinterWorkerSource.Value, token);
+
+    private static readonly Lazy<string> UsbSource = new(() => CompressedPowerShell(WindowsTarget.Resource("UsbDevices.ps1")));
+    internal static Task<Reply> UsbAsync(WebSocket socket, string nodeId, string? machine,
+        PrintRequest request, CancellationToken token) =>
+        RunPrinterScriptAsync(socket, nodeId, machine, request, UsbSource.Value, token);
 
     internal static Task<Reply> NetworkPrinterAsync(WebSocket socket, string nodeId, string? machine,
         PrintRequest request, CancellationToken token) =>

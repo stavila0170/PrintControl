@@ -55,6 +55,9 @@
                     <Button x:Name="NavCleanup" Style="{StaticResource Nav}" Click="Navigate" Uid="3">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" Foreground="#84DBC2" Width="25"/><AccessText Text="{loc:UiLabel Source='_Curățare'}"/></StackPanel>
                     </Button>
+                    <Button Style="{StaticResource Nav}" Click="OpenUsb">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE88E;" FontFamily="Segoe MDL2 Assets" Foreground="#84DBC2" Width="25"/><AccessText Text="{loc:UiLabel Source='Dispozitive USB'}"/></StackPanel>
+                    </Button>
                     <Button x:Name="NavConnections" Style="{StaticResource Nav}" Click="Navigate" Uid="4">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" Foreground="#84DBC2" Width="25"/><AccessText Text="{loc:UiLabel Source='C_onexiuni'}"/></StackPanel>
                     </Button>

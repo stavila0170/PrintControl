@@ -37,6 +37,12 @@ The module waits for Spooler notifications without polling Mesh. It stores the q
 
 At launch, PrintControl imports history with the inventory of previously read online computers using saved credentials. Offline computers sync on the next successful inventory read. Within a session the journal is sent again only after a change. The operator keeps up to 200 states per printer and merges repeated imports.
 
+### USB devices in 1.8.71
+
+Select a local PC or an active Mesh or WinRM connection, then open **USB devices**. Refresh after attaching or removing a device. Search by port, name, service, VID or PID. Windows may report multiple interfaces per device. Hub numbers refer to the current inventory. Free logical ports can include internal connections. A hub that cannot be read may have additional ports.
+
+Administrators can disable, enable or restart supported printer, scanner, camera, audio, serial and portable device interfaces after confirmation. This changes Windows device state. It does not switch electrical power. Hubs, input, network and mass storage devices are view only. Check for active work before changing a device. PnPUtil device actions require Windows 10 version 2004 or later.
+
 ### Automatic monitor updates in 1.8.70
 
 Under **Connections**, select **Automatically update active Mesh monitors** and confirm once. While PrintControl is open, it checks online computers from complete lists across all saved portals with saved credentials. It checks one computer at a time, picks up offline computers when they return and retries failed checks after 15 minutes. Hover over the counters to see which computers need attention. Clearing the checkbox stops subsequent checks. An update already sent can finish.
