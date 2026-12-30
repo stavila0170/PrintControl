@@ -206,7 +206,13 @@ internal partial class UsbWindow : Window
         Devices.Visibility = tree ? Visibility.Collapsed : Visibility.Visible;
         Branches.Items.Clear();
         if (tree && _data != null) BuildTree(rows, selected);
-        if (!string.IsNullOrEmpty(selected)) Devices.SelectedItem = rows.FirstOrDefault(d => d.Id == selected);
+        if (!string.IsNullOrEmpty(selected))
+        {
+            var match = rows.FirstOrDefault(d => d.Id == selected);
+            Devices.SelectedItem = match;
+            // WPF can retain an equal record without raising SelectionChanged.
+            if (!tree) _selected = match;
+        }
         if (_data != null)
         {
             var count = _data.Rows.Count(d => d.State == "Free");

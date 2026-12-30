@@ -41,7 +41,7 @@ At launch, PrintControl imports history with the inventory of previously read on
 
 Open USB devices to monitor the selected computer in either view. Windows notifications trigger local updates. Mesh checks run five seconds after the previous response while the window is visible and not minimized. Checks appear in Mesh events. The last check time appears above the search box.
 
-Selection follows the device ID. For a token, select the device under its hub. If a check fails, the last inventory remains visible with actions disabled until verified. Only reads are retried.
+From 1.8.75, selection and action buttons follow the device ID even when switching views. For a token, select the device under its hub. If a check fails, the last inventory remains visible with actions disabled until verified. Only reads are retried.
 
 ### Restart Port in 1.8.73
 

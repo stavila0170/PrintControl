@@ -45,7 +45,7 @@ La deschidere, PrintControl importă istoricul odată cu inventarul stațiilor o
 
 Deschide Dispozitive USB. Lista și arborele urmăresc schimbările pe stația selectată. Local, notificările Windows declanșează recitirea. Prin Mesh se trimite o verificare la 5 secunde după răspunsul anterior, doar cât fereastra este vizibilă și nu este minimizată. Verificările apar în jurnalul Mesh. Ora ultimei verificări apare deasupra căutării.
 
-Selecția se păstrează după ID. Pentru un token selectează dispozitivul de sub hub. La o eroare lista rămâne vizibilă, iar comenzile sunt suspendate dacă inventarul nu mai poate fi verificat. Se repetă doar citirea.
+Din 1.8.75, selecția și butoanele se sincronizează după ID inclusiv la schimbarea vizualizării. Pentru un token selectează dispozitivul de sub hub. La o eroare lista rămâne vizibilă, iar comenzile sunt suspendate dacă inventarul nu mai poate fi verificat. Se repetă doar citirea.
 
 ### Repornirea portului USB în 1.8.73
 
